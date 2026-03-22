@@ -1,0 +1,140 @@
+# Data Quality Rules — Sales Task Manager
+# Applied during CSV import (REQ-003, REQ-004) and task CRUD (REQ-011)
+
+tables:
+  sellers:
+    rules:
+      - column: name
+        rule: completeness
+        description: "Name must not be null or empty"
+        enforcement: reject_row
+        severity: critical
+        req: REQ-001
+      - column: name
+        rule: uniqueness
+        description: "Name must be unique (case-insensitive, trimmed)"
+        enforcement: upsert_match
+        severity: critical
+        req: REQ-001
+      - column: name
+        rule: consistency
+        description: "Trim whitespace before matching"
+        enforcement: auto_transform
+        severity: low
+        req: REQ-001
+
+  accounts:
+    rules:
+      - column: name
+        rule: completeness
+        description: "Account name must not be null or empty"
+        enforcement: reject_row
+        severity: critical
+        req: REQ-004
+      - column: "(name, seller_id)"
+        rule: uniqueness
+        description: "Account name must be unique per seller (case-insensitive)"
+        enforcement: upsert_match
+        severity: critical
+        req: REQ-004
+
+  opportunities:
+    rules:
+      - column: name
+        rule: completeness
+        description: "Opportunity name must not be null or empty"
+        enforcement: skip_row_add_to_errors
+        severity: critical
+        req: REQ-004
+      - column: "(name, account_id)"
+        rule: uniqueness
+        description: "Opportunity name must be unique per account"
+        enforcement: upsert_overwrite
+        severity: critical
+        req: REQ-004
+      - column: deal_size
+        rule: validity
+        description: "Must be a number after stripping currency symbols/commas. Non-numeric values (e.g., 'TBD') → null."
+        enforcement: coerce_to_null
+        severity: low
+        req: REQ-003
+      - column: probability
+        rule: validity
+        description: "Must be a number 0–1 after stripping % and dividing by 100"
+        enforcement: coerce_to_null
+        severity: low
+        req: REQ-003
+      - column: close_date
+        rule: validity
+        description: "Must parse to a valid date (M/D/YYYY, MM/DD/YYYY, YYYY-MM-DD, D-Mon-YYYY). Invalid → null."
+        enforcement: coerce_to_null
+        severity: low
+        req: REQ-003
+      - column: renewal
+        rule: validity
+        description: "Must be boolean-coercible (Yes/True/1 → true, No/False/0/empty → false)"
+        enforcement: coerce_to_false
+        severity: low
+        req: REQ-003
+      - column: metadata
+        rule: validity
+        description: "Must be valid JSON object"
+        enforcement: default_empty_object
+        severity: low
+        req: REQ-003
+
+  tasks:
+    rules:
+      - column: title
+        rule: completeness
+        description: "Title must not be null or empty"
+        enforcement: reject_with_validation_error
+        severity: critical
+        req: REQ-011
+      - column: status
+        rule: validity
+        description: "Must be one of: open, in_progress, completed"
+        enforcement: reject_with_validation_error
+        severity: critical
+        req: REQ-011
+      - column: opportunity_id
+        rule: consistency
+        description: "Must reference an existing opportunity"
+        enforcement: reject_with_not_found
+        severity: critical
+        req: REQ-011
+
+  import_log:
+    rules:
+      - column: seller_id
+        rule: consistency
+        description: "Must reference an existing seller"
+        enforcement: foreign_key_constraint
+        severity: critical
+        req: REQ-005
+      - column: errors
+        rule: validity
+        description: "Must be valid JSON array"
+        enforcement: default_empty_array
+        severity: low
+        req: REQ-005
+      - column: column_mappings
+        rule: validity
+        description: "Must be valid JSON object"
+        enforcement: default_empty_object
+        severity: low
+        req: REQ-003
+
+# Cross-table quality rules
+cross_table:
+  - rule: referential_integrity
+    description: "No orphaned accounts after re-import (accounts without opportunities are allowed per REQ-008)"
+    tables: [accounts, opportunities]
+    enforcement: informational
+    severity: low
+
+  - rule: transactional_consistency
+    description: "CSV import is all-or-nothing per transaction (REQ-004, NFR-007)"
+    tables: [accounts, opportunities, import_log]
+    enforcement: sqlite_transaction_rollback
+    severity: critical

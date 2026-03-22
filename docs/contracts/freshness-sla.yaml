@@ -1,0 +1,40 @@
+# Freshness SLAs — Sales Task Manager
+# Note: This tool ingests manual CSV exports (not real-time sync).
+# Freshness is driven by seller re-import behavior, not automated pipelines.
+
+datasets:
+  salesforce_pipeline_data:
+    description: "Accounts and opportunities from Salesforce CSV export"
+    source: "Manual CSV upload by seller"
+    target_freshness: "7 days"
+    acceptable_staleness: "14 days"
+    critical_staleness: "30 days"
+    alerting:
+      warning_threshold: "7 days since last import for a seller"
+      critical_threshold: "30 days since last import for a seller"
+      channel: "ImportSummary display on dashboard — show 'Data may be stale' banner"
+    escalation:
+      - level: 1
+        action: "Show warning banner on seller dashboard: 'Last CSV import was {N} days ago'"
+        trigger: "warning_threshold exceeded"
+      - level: 2
+        action: "Show persistent alert: 'Pipeline data is significantly outdated. Re-import from Salesforce recommended.'"
+        trigger: "critical_threshold exceeded"
+    measurement: "SELECT MAX(imported_at) FROM import_log WHERE seller_id = ?"
+    notes: >
+      Assumption A5: Sellers will re-import CSVs periodically.
+      Kill criterion: If re-imports < 2/month/seller after 30 days, tool is not being adopted.
+
+  task_data:
+    description: "Tasks created and managed within the tool"
+    source: "Direct user input (CRUD) or Claude CLI parsing"
+    target_freshness: "Real-time (immediate persistence per REQ-012)"
+    acceptable_staleness: "0 seconds"
+    critical_staleness: "N/A"
+    alerting:
+      warning_threshold: "N/A — writes are synchronous"
+      critical_threshold: "Write failure shown as inline error"
+      channel: "UI error message"
+    notes: >
+      SQLite WAL mode ensures no write contention for 4 users (NFR-003).
+      Last-write-wins for concurrent edits (acceptable per REQ-012).

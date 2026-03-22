@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Sales Task Manager — Data Lineage",
+  "description": "Data lineage from Salesforce CSV export through transformation to SQLite consumption layer",
+  "sources": [
+    {
+      "id": "salesforce-csv",
+      "name": "Salesforce CSV Export",
+      "type": "file",
+      "format": "CSV (UTF-8, up to 10MB)",
+      "owner": "Seller (manual export from Salesforce)",
+      "frequency": "Ad-hoc (assumption A5: periodic re-imports)",
+      "knownHeaders": [
+        "Account Name", "Opportunity Name", "Opportunity Owner",
+        "Total Opportunity Amount (converted)", "TCV", "Amount",
+        "Stage", "Close Date", "Probability (%)", "Next Step",
+        "Lead Source", "Type", "Age (Days)", "Created Date",
+        "Renewal", "Fiscal Period"
+      ],
+      "sampleFile": "./sample-data.csv",
+      "sampleShape": "107 data rows, 14 metadata preamble rows, 3 sellers"
+    }
+  ],
+  "transformations": [
+    {
+      "id": "t1-header-detection",
+      "name": "Header Detection",
+      "description": "Scan rows top-to-bottom until finding row with ≥2 known keywords. Rows above are preamble — skipped.",
+      "input": "salesforce-csv",
+      "output": "detected-headers",
+      "req": "REQ-003"
+    },
+    {
+      "id": "t2-column-mapping",
+      "name": "Column Mapping",
+      "description": "Exact match against known Salesforce headers, then fuzzy fallback (Week 2). Unmapped columns → metadata JSON.",
+      "input": "detected-headers",
+      "output": "mapped-columns",
+      "req": "REQ-003"
+    },
+    {
+      "id": "t3-value-parsing",
+      "name": "Value Parsing",
+      "description": "Currency: strip symbols/commas → number. Percentage: strip % / 100 → 0–1. Dates: flexible parse → ISO 8601. Boolean: Yes/True/1 → true.",
+      "input": "mapped-columns",
+      "output": "parsed-rows",
+      "req": "REQ-003"
+    },
+    {
+      "id": "t4-seller-resolution",
+      "name": "Seller Resolution",
+      "description": "Match Opportunity Owner (case-insensitive, trimmed) to sellers table. Auto-create if unrecognized. Empty owner → prompt user for default seller.",
+      "input": "parsed-rows",
+      "output": "seller-linked-rows",
+      "req": "REQ-001"
+    },
+    {
+      "id": "t5-upsert",
+      "name": "Account & Opportunity Upsert",
+      "description": "Deduplicate by name match (case-insensitive). Accounts by (name, seller_id). Opportunities by (name, account_id). Single SQLite transaction.",
+      "input": "seller-linked-rows",
+      "output": ["accounts", "opportunities"],
+      "req": "REQ-004"
+    }
+  ],
+  "consumptionLayers": [
+    {
+      "id": "sqlite-sellers",
+      "table": "sellers",
+      "consumers": ["SellerSelector (REQ-007)", "Dashboard (REQ-006)"],
+      "lineage": ["salesforce-csv → t4-seller-resolution → sellers"]
+    },
+    {
+      "id": "sqlite-accounts",
+      "table": "accounts",
+      "consumers": ["AccountListView (REQ-008)", "CSV Export (REQ-014)"],
+      "lineage": ["salesforce-csv → t1→t2→t3→t4→t5 → accounts"]
+    },
+    {
+      "id": "sqlite-opportunities",
+      "table": "opportunities",
+      "consumers": ["OpportunityListView (REQ-009)", "OpportunityDetail (REQ-010)", "Dashboard top deals (REQ-006)", "CSV Export (REQ-014)"],
+      "lineage": ["salesforce-csv → t1→t2→t3→t4→t5 → opportunities"]
+    },
+    {
+      "id": "sqlite-tasks",
+      "table": "tasks",
+      "consumers": ["TaskList (REQ-010)", "Dashboard overdue/due-this-week (REQ-006)", "CSV Export (REQ-013)"],
+      "lineage": ["Manual CRUD (REQ-011) or Claude CLI parse (REQ-015) → tasks"]
+    },
+    {
+      "id": "sqlite-import-log",
+      "table": "import_log",
+      "consumers": ["ImportSummary (REQ-005)", "Success metrics (CSV re-imports per month)"],
+      "lineage": ["salesforce-csv → t5 → import_log"]
+    }
+  ]
+}

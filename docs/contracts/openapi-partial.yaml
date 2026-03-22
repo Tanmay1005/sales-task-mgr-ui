@@ -1,0 +1,987 @@
+openapi: 3.0.3
+info:
+  title: Sales Task Management Tool API
+  version: 1.0.0
+  description: Retail CPG Sales Task Manager — internal tool for Salesforce CSV-based deal and task management.
+
+servers:
+  - url: /api
+    description: Next.js API routes (server actions are primary, but API routes exist for exports and CLI parsing)
+
+paths:
+  # --- Sellers (REQ-001, US-5, REQ-007) ---
+  /sellers:
+    get:
+      summary: List all sellers
+      operationId: listSellers
+      description: "REQ-001, REQ-007: Returns all seller profiles (pre-seeded + auto-created)."
+      responses:
+        "200":
+          description: Array of seller records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Seller"
+        "500":
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /sellers/{sellerId}:
+    get:
+      summary: Get seller by ID
+      operationId: getSeller
+      description: "REQ-001: Returns a single seller profile."
+      parameters:
+        - $ref: "#/components/parameters/SellerId"
+      responses:
+        "200":
+          description: Seller record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Seller"
+        "404":
+          description: Seller not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error: NOT_FOUND
+                message: "Seller not found"
+        "500":
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  # --- Dashboard (REQ-006, US-2) ---
+  /sellers/{sellerId}/dashboard:
+    get:
+      summary: Get "Today" dashboard for a seller
+      operationId: getSellerDashboard
+      description: "REQ-006: Returns overdue tasks, tasks due this week, and top 10 deals by value."
+      parameters:
+        - $ref: "#/components/parameters/SellerId"
+      responses:
+        "200":
+          description: Dashboard data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dashboard"
+        "404":
+          description: Seller not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  # --- CSV Import (REQ-002, REQ-003, REQ-004, REQ-005, US-1) ---
+  /sellers/{sellerId}/import/upload:
+    post:
+      summary: Upload CSV file for parsing
+      operationId: uploadCSV
+      description: "REQ-002: Accepts CSV upload, returns parsed headers and preview rows for the import wizard."
+      parameters:
+        - $ref: "#/components/parameters/SellerId"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: ".csv file, UTF-8, max 10MB"
+      responses:
+        "200":
+          description: Parsed CSV with detected column mappings and preview rows
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CSVParseResult"
+        "400":
+          description: Validation error (empty file, no data rows, too large, not CSV)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                emptyFile:
+                  value:
+                    error: VALIDATION_ERROR
+                    message: "The uploaded file is empty"
+                noDataRows:
+                  value:
+                    error: VALIDATION_ERROR
+                    message: "No data rows found"
+                tooLarge:
+                  value:
+                    error: VALIDATION_ERROR
+                    message: "File exceeds 10MB limit"
+                noHeaders:
+                  value:
+                    error: VALIDATION_ERROR
+                    message: "Could not detect column headers. Please ensure your CSV contains columns like Account Name, Opportunity Name, etc."
+        "500":
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /sellers/{sellerId}/import/confirm:
+    post:
+      summary: Confirm and execute CSV import
+      operationId: confirmImport
+      description: "REQ-003, REQ-004, REQ-005: Executes upsert of accounts and opportunities from parsed CSV data. Runs in a single SQLite transaction."
+      parameters:
+        - $ref: "#/components/parameters/SellerId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportConfirmRequest"
+      responses:
+        "201":
+          description: Import completed successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportSummary"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Seller not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Import failed (transaction rolled back)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error: IMPORT_FAILED
+                message: "Import failed: database write error. No data was changed."
+
+  # --- Accounts (REQ-008, US-2) ---
+  /sellers/{sellerId}/accounts:
+    get:
+      summary: List accounts for a seller
+      operationId: listAccounts
+      description: "REQ-008: Returns accounts with opportunity count and total deal value, sorted by deal value descending."
+      parameters:
+        - $ref: "#/components/parameters/SellerId"
+      responses:
+        "200":
+          description: Array of accounts with aggregated data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AccountSummary"
+        "404":
+          description: Seller not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /sellers/{sellerId}/accounts/{accountId}:
+    get:
+      summary: Get account detail with opportunities
+      operationId: getAccount
+      description: "REQ-009: Returns account with opportunities sorted by deal_size descending."
+      parameters:
+        - $ref: "#/components/parameters/SellerId"
+        - $ref: "#/components/parameters/AccountId"
+      responses:
+        "200":
+          description: Account with opportunities
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountDetail"
+        "404":
+          description: Account not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  # --- Opportunities (REQ-009, REQ-010, US-2) ---
+  /opportunities/{opportunityId}:
+    get:
+      summary: Get opportunity detail with tasks
+      operationId: getOpportunity
+      description: "REQ-010: Returns opportunity metadata and all tasks, sorted by status group then due_date."
+      parameters:
+        - $ref: "#/components/parameters/OpportunityId"
+      responses:
+        "200":
+          description: Opportunity detail with tasks
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpportunityDetail"
+        "404":
+          description: Opportunity not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  # --- Tasks (REQ-011, REQ-012, US-3) ---
+  /opportunities/{opportunityId}/tasks:
+    post:
+      summary: Create a task on an opportunity
+      operationId: createTask
+      description: "REQ-011: Creates a task. Title is required; status defaults to 'open'."
+      parameters:
+        - $ref: "#/components/parameters/OpportunityId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskCreateRequest"
+      responses:
+        "201":
+          description: Task created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+        "400":
+          description: Validation error (e.g., empty title)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error: VALIDATION_ERROR
+                message: "Task title is required"
+        "404":
+          description: Opportunity not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /tasks/{taskId}:
+    patch:
+      summary: Update a task
+      operationId: updateTask
+      description: "REQ-011, REQ-012: Updates task fields. updated_at is auto-set."
+      parameters:
+        - $ref: "#/components/parameters/TaskId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskUpdateRequest"
+      responses:
+        "200":
+          description: Updated task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    delete:
+      summary: Delete a task
+      operationId: deleteTask
+      description: "REQ-011: Deletes a task after user confirmation (client-side)."
+      parameters:
+        - $ref: "#/components/parameters/TaskId"
+      responses:
+        "200":
+          description: Task deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deleted:
+                    type: boolean
+                    example: true
+        "404":
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  # --- Exports (REQ-013, REQ-014, US-4) ---
+  /sellers/{sellerId}/export/tasks:
+    get:
+      summary: Export seller tasks as CSV
+      operationId: exportTasks
+      description: "REQ-013: Downloads all tasks for a seller as CSV."
+      parameters:
+        - $ref: "#/components/parameters/SellerId"
+      responses:
+        "200":
+          description: CSV file download
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+                example: 'attachment; filename="{seller_name}_tasks_2026-03-19.csv"'
+        "404":
+          description: Seller not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Export failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error: EXPORT_FAILED
+                message: "Failed to generate CSV export"
+
+  /sellers/{sellerId}/export/opportunities:
+    get:
+      summary: Export seller opportunities as CSV
+      operationId: exportOpportunities
+      description: "REQ-014: Downloads all accounts and opportunities for a seller as CSV."
+      parameters:
+        - $ref: "#/components/parameters/SellerId"
+      responses:
+        "200":
+          description: CSV file download
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+                example: 'attachment; filename="{seller_name}_opportunities_2026-03-19.csv"'
+        "404":
+          description: Seller not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Export failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  # --- Claude CLI Task Parsing (REQ-015, Week 2) ---
+  /opportunities/{opportunityId}/parse-tasks:
+    post:
+      summary: Parse natural language into structured tasks via Claude CLI
+      operationId: parseTasks
+      description: "REQ-015: Invokes Claude CLI subprocess to extract tasks from free-form text. Returns editable preview — does NOT auto-save."
+      parameters:
+        - $ref: "#/components/parameters/OpportunityId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - text
+              properties:
+                text:
+                  type: string
+                  minLength: 1
+                  description: Free-form natural language describing tasks
+      responses:
+        "200":
+          description: Parsed task previews (not yet persisted)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  parsed:
+                    type: boolean
+                  tasks:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ParsedTaskPreview"
+                  rawText:
+                    type: string
+                    nullable: true
+                    description: "Raw CLI output if JSON parsing failed"
+        "400":
+          description: Validation error (empty text)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error: VALIDATION_ERROR
+                message: "Text input is required"
+        "404":
+          description: Opportunity not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Parse failed (CLI unavailable or timeout)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                cliUnavailable:
+                  value:
+                    error: PARSE_FAILED
+                    message: "Task parsing is unavailable. Please create tasks manually."
+                cliTimeout:
+                  value:
+                    error: PARSE_FAILED
+                    message: "Task parsing timed out. Please create tasks manually."
+
+components:
+  parameters:
+    SellerId:
+      name: sellerId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    AccountId:
+      name: accountId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    OpportunityId:
+      name: opportunityId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    TaskId:
+      name: taskId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    ErrorResponse:
+      type: object
+      required:
+        - error
+        - message
+      properties:
+        error:
+          type: string
+          enum:
+            - VALIDATION_ERROR
+            - NOT_FOUND
+            - IMPORT_FAILED
+            - PARSE_FAILED
+            - EXPORT_FAILED
+            - INTERNAL_ERROR
+        message:
+          type: string
+
+    Seller:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    AccountSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        seller_id:
+          type: string
+          format: uuid
+        opportunity_count:
+          type: integer
+        total_deal_value:
+          type: number
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    AccountDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        seller_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        opportunities:
+          type: array
+          description: "Sorted by deal_size DESC, then close_date ASC"
+          items:
+            $ref: "#/components/schemas/OpportunitySummary"
+
+    OpportunitySummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        deal_size:
+          type: number
+          nullable: true
+        stage:
+          type: string
+          nullable: true
+        close_date:
+          type: string
+          format: date
+          nullable: true
+        probability:
+          type: number
+          nullable: true
+          description: "0–1 range"
+        open_task_count:
+          type: integer
+
+    OpportunityDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        deal_size:
+          type: number
+          nullable: true
+        account_id:
+          type: string
+          format: uuid
+        account_name:
+          type: string
+        stage:
+          type: string
+          nullable: true
+        close_date:
+          type: string
+          format: date
+          nullable: true
+        probability:
+          type: number
+          nullable: true
+        next_step:
+          type: string
+          nullable: true
+        lead_source:
+          type: string
+          nullable: true
+        type:
+          type: string
+          nullable: true
+        age:
+          type: integer
+          nullable: true
+        created_date:
+          type: string
+          format: date
+          nullable: true
+        renewal:
+          type: boolean
+        fiscal_period:
+          type: string
+          nullable: true
+        metadata:
+          type: object
+          additionalProperties: true
+          description: "Unknown CSV columns stored as key-value pairs"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        tasks:
+          type: array
+          description: "Sorted by status group (open → in_progress → completed), then due_date ASC"
+          items:
+            $ref: "#/components/schemas/Task"
+
+    Task:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        owner:
+          type: string
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        status:
+          type: string
+          enum:
+            - open
+            - in_progress
+            - completed
+        opportunity_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    TaskCreateRequest:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+        description:
+          type: string
+          nullable: true
+        owner:
+          type: string
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+
+    TaskUpdateRequest:
+      type: object
+      minProperties: 1
+      properties:
+        title:
+          type: string
+          minLength: 1
+        description:
+          type: string
+          nullable: true
+        owner:
+          type: string
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        status:
+          type: string
+          enum:
+            - open
+            - in_progress
+            - completed
+
+    ParsedTaskPreview:
+      type: object
+      properties:
+        title:
+          type: string
+        owner:
+          type: string
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+
+    CSVParseResult:
+      type: object
+      properties:
+        headers:
+          type: array
+          items:
+            type: string
+          description: "Detected CSV headers"
+        mappings:
+          type: array
+          items:
+            $ref: "#/components/schemas/ColumnMapping"
+        previewRows:
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            additionalProperties: true
+          description: "First 5 parsed data rows with mapped field names"
+        totalRows:
+          type: integer
+          description: "Total number of data rows (excluding header/preamble)"
+
+    ColumnMapping:
+      type: object
+      properties:
+        csvHeader:
+          type: string
+        mappedTo:
+          type: string
+          nullable: true
+          description: "Target field name (null if unmapped)"
+        matchType:
+          type: string
+          enum:
+            - exact
+            - fuzzy
+            - unmapped
+        fuzzyCandidate:
+          type: string
+          nullable: true
+          description: "Suggested mapping for fuzzy matches"
+
+    ImportConfirmRequest:
+      type: object
+      required:
+        - rows
+        - mappings
+      properties:
+        rows:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+          description: "All parsed data rows"
+        mappings:
+          type: array
+          items:
+            $ref: "#/components/schemas/ColumnMapping"
+          description: "User-confirmed column mappings (possibly edited from detected)"
+        defaultSellerId:
+          type: string
+          format: uuid
+          nullable: true
+          description: "Seller to assign for rows with empty Opportunity Owner"
+
+    ImportSummary:
+      type: object
+      properties:
+        accountsCreated:
+          type: integer
+        accountsUpdated:
+          type: integer
+        opportunitiesCreated:
+          type: integer
+        opportunitiesUpdated:
+          type: integer
+        totalDealValue:
+          type: number
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              row:
+                type: integer
+              reason:
+                type: string
+
+    Dashboard:
+      type: object
+      properties:
+        overdueTasks:
+          type: array
+          description: "Tasks with due_date < today and status != completed, sorted by due_date ASC"
+          items:
+            $ref: "#/components/schemas/DashboardTask"
+        dueThisWeek:
+          type: array
+          description: "Tasks due between today and end of week (Sunday), sorted by due_date ASC"
+          items:
+            $ref: "#/components/schemas/DashboardTask"
+        topDeals:
+          type: array
+          maxItems: 10
+          description: "Top 10 opportunities by deal_size DESC"
+          items:
+            $ref: "#/components/schemas/DashboardDeal"
+
+    DashboardTask:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        owner:
+          type: string
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        status:
+          type: string
+        opportunity_id:
+          type: string
+          format: uuid
+        opportunity_name:
+          type: string
+        account_name:
+          type: string
+
+    DashboardDeal:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        account_name:
+          type: string
+        deal_size:
+          type: number
+          nullable: true
+        stage:
+          type: string
+          nullable: true
+        close_date:
+          type: string
+          format: date
+          nullable: true
+```
+
+<!-- ALIGNMENT CHECK: OpenAPI ↔ REQ
+  REQ-001 (Seller seeding/auto-creation) → GET /sellers, GET /sellers/{id}, POST .../import/confirm (auto-creates sellers)
+  REQ-002 (CSV upload) → POST .../import/upload
+  REQ-003 (CSV parsing wizard) → POST .../import/upload (parse), POST .../import/confirm (confirm)
+  REQ-004 (Account/Opportunity upsert) → POST .../import/confirm
+  REQ-005 (Import summary) → POST .../import/confirm response body (ImportSummary)
+  REQ-006 (Today dashboard) → GET .../dashboard
+  REQ-007 (Seller selector) → GET /sellers (client-side navigation; no dedicated API needed beyond list)
+  REQ-008 (Account list) → GET .../accounts
+  REQ-009 (Opportunity list within account) → GET .../accounts/{accountId}
+  REQ-010 (Opportunity detail) → GET /opportunities/{id}
+  REQ-011 (Task CRUD) → POST .../tasks, PATCH /tasks/{id}, DELETE /tasks/{id}
+  REQ-012 (Task persistence) → covered by task CRUD endpoints (atomic writes)
+  REQ-013 (CSV export tasks) → GET .../export/tasks
+  REQ-014 (CSV export opportunities) → GET .../export/opportunities
+  REQ-015 (Claude CLI parsing) → POST .../parse-tasks
+  REQ-016 (Error format) → ErrorResponse schema used across all endpoints
+  All paths trace back to REQs. ✓
+-->

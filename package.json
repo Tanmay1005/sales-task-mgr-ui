@@ -1,0 +1,36 @@
+{
+  "name": "sales-task-mgr",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs",
+    "lib": "lib"
+  },
+  "scripts": {
+    "test": "node --import tsx --test lib/csv/__tests__/column-mappings.test.ts lib/csv/__tests__/header-detector.test.ts lib/csv/__tests__/value-parser.test.ts lib/csv/__tests__/csv-parser.test.ts lib/csv/__tests__/upload-validator.test.ts lib/import/__tests__/concurrent-guard.test.ts lib/import/__tests__/upsert-engine.test.ts lib/db/__tests__/tasks.test.ts lib/db/__tests__/sellers.test.ts",
+    "build": "tsc",
+    "lint": "tsc --noEmit"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@types/node": "^25.5.0",
+    "@types/papaparse": "^5.5.2",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "better-sqlite3": "^12.8.0",
+    "next": "^16.2.0",
+    "papaparse": "^5.5.3",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "typescript": "^5.9.3",
+    "uuid": "^13.0.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/uuid": "^11.0.0",
+    "tsx": "^4.21.0"
+  }
+}
