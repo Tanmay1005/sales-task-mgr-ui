@@ -1,106 +1,26 @@
 # Plan — Milestone-Based Execution Plan
 
-> Auto-generated: 2026-03-19T18:40:38.124Z
+> Auto-generated: 2026-03-23T22:15:06.352Z
+
+## Prerequisite
+
+Before starting any milestone, ensure dependencies are installed:
+
+```bash
+npm install
+```
 
 ## Milestone 1 (Dependency Layer 0)
 
-### TASK-AI-INTEGRATION-AND-API-001-canonical-error-shape: TASK-AI-INTEGRATION-AND-API-001-canonical-error-shape.md
+### TASK-000: TASK-000-project-scaffolding.md
 
 **Acceptance Criteria:**
 
-- Given error code `VALIDATION_ERROR`, when `createErrorResponse` is called, then output has `{ error: "VALIDATION_ERROR", message: "<provided>" }` and status maps to 400
-- Given error code `NOT_FOUND`, when status is looked up, then HTTP 404 is returned
-- Given error code `IMPORT_IN_PROGRESS`, when status is looked up, then HTTP 409 is returned
-- Given error code `RATE_LIMITED`, when status is looked up, then HTTP 429 is returned
-- Given error codes `IMPORT_FAILED`, `PARSE_FAILED`, `EXPORT_FAILED`, `INTERNAL_ERROR`, when status is looked up, then HTTP 500 is returned
-- Given any `ApiResult<T>`, when `isApiError()` is called, then it correctly narrows the type
+- Given a fresh clone, When I run `npm install && npm run dev`, Then the dev server starts without errors
+- Given the project structure, When I inspect the root layout, Then it includes the CSS framework setup
 
 **Validation:**
 ```bash
-npm test
-npm run lint
-```
-
-### TASK-AI-INTEGRATION-AND-API-002-rate-limiting-middleware: TASK-AI-INTEGRATION-AND-API-002-rate-limiting-middleware.md
-
-**Acceptance Criteria:**
-
-- Given 60 requests from the same IP within 60 seconds, when the 61st request arrives, then HTTP 429 is returned with canonical error shape
-- Given 60 seconds have elapsed since the first request, when a new request arrives, then the window resets and the request is allowed
-- Given 5 CSV imports by seller "abc" within 1 hour, when the 6th import is attempted, then it is rejected with `RATE_LIMITED`
-- Given the server restarts, when requests resume, then all rate limit counters are reset to zero (expected behavior per NFR-011)
-
-**Validation:**
-```bash
-npm test
-npm run lint
-```
-
-### TASK-AI-INTEGRATION-AND-API-003-security-headers-csp: TASK-AI-INTEGRATION-AND-API-003-security-headers-csp.md
-
-**Acceptance Criteria:**
-
-- Given any page load, when response headers are inspected, then `Content-Security-Policy` header is present with the specified directives
-- Given any page load, when response headers are inspected, then `X-Content-Type-Options: nosniff` is present
-- Given a CSV cell value starting with `=SUM(`, when `sanitizeCsvCell` is called, then output is `'=SUM(` (prefixed with single quote)
-- Given a CSV cell value `"Normal text"`, when `sanitizeCsvCell` is called, then output is unchanged
-
-**Validation:**
-```bash
-npm test
-npm run lint
-```
-
-### TASK-AI-INTEGRATION-AND-API-004-claude-cli-service: TASK-AI-INTEGRATION-AND-API-004-claude-cli-service.md
-
-**Acceptance Criteria:**
-
-- Given valid free-text and idle service, when `parseTasks` is called, then `execFile` is invoked with `claude` binary and `-p` flag, and valid JSON output is parsed into `ParsedTask[]`
-- Given CLI returns `[{"title":"Demo","owner":"Vincey","due_date":"2026-03-25"}]`, when parsed, then result is `{ success: true, tasks: [{title:"Demo", owner:"Vincey", due_date:"2026-03-25"}] }`
-- Given CLI returns markdown-fenced JSON (`` ```json [...] ``` ``), when parsed, then the service strips fences before parsing
-- Given the service is already processing a request, when a second request arrives, then it returns `{ success: false, error: 'BUSY' }` without invoking CLI
-- Given CLI execution exceeds 30 seconds, when the timeout fires, then the child process is killed and result is `{ success: false, error: 'TIMEOUT' }`
-- Given CLI returns non-JSON text, when parsed, then result is `{ success: false, error: 'INVALID_JSON', rawOutput: "<first 500 chars>" }`
-- Given `claude` binary is not found (ENOENT), when invoked, then result is `{ success: false, error: 'CLI_UNAVAILABLE' }`
-
-**Validation:**
-```bash
-npm test
-npm run lint
-```
-
-### TASK-AI-INTEGRATION-AND-API-005-task-parsing-api-route: TASK-AI-INTEGRATION-AND-API-005-task-parsing-api-route.md
-
-**Acceptance Criteria:**
-
-- Given valid text and a valid opportunity ID, when the action is called, then it invokes the CLI service and returns `{ success: true, data: ParsedTask[] }`
-- Given empty text (after trim), when the action is called, then it returns `VALIDATION_ERROR` without invoking the CLI
-- Given an opportunity ID that doesn't exist in the database, when the action is called, then it returns `NOT_FOUND`
-- Given the CLI service returns `{ success: false, error: 'BUSY' }`, when mapped, then the action returns `PARSE_FAILED` with the "wait ~30 seconds" message
-- Given the rate limiter rejects the request, when checked, then the action returns `RATE_LIMITED` before invoking the CLI
-
-**Validation:**
-```bash
-npm test
-npm run lint
-```
-
-### TASK-AI-INTEGRATION-AND-API-006-task-parsing-preview-ui: TASK-AI-INTEGRATION-AND-API-006-task-parsing-preview-ui.md
-
-**Acceptance Criteria:**
-
-- Given the user types text and clicks "Parse Tasks", when the server action returns tasks, then an editable preview table is shown with one row per task
-- Given the preview table is showing, when the user edits a title/owner/due_date field, then the local state updates (no server call)
-- Given the user clicks "Save Tasks", when all tasks have non-empty titles, then each task is saved via the task creation action and the preview is cleared
-- Given the user clicks "Save Tasks" but a title is empty, when validated, then an inline error appears on that row and no tasks are saved
-- Given the server action returns a `PARSE_FAILED` error with raw output, when rendered, then the fallback state shows the raw text and manual creation guidance
-- Given the server action returns `BUSY`, when rendered, then the error message says "Another task is being parsed right now. Please wait ~30 seconds and try again."
-- Given the user navigates away from the opportunity page while a parse is in-flight, when results return, then they are discarded (not applied)
-- Given the user submits empty text, when validated client-side, then the textarea shows a validation error and no server call is made
-
-**Validation:**
-```bash
-npm test
 npm run lint
 ```
 
@@ -108,23 +28,19 @@ npm run lint
 
 **Acceptance Criteria:**
 
-- Given a CSV with 14 metadata preamble rows and a header row matching 5+ known columns (including "Account Name"), when parsed, then `headerRowIndex` is 14 and `skippedPreambleRows` is 14
-- Given a header row with only 2 known column matches (below threshold), when parsed, then `ParseResult.mappings` are all `status: 'unknown'` and the caller (wizard) is signaled to show manual mapping UI
-- Given a header row with 3+ matches but 0 from the strong subset, when parsed, then header detection fails (same as <3 matches)
-- Given `"$47,234,500"` in a deal_size column, when parsed, then value is `47234500` (number)
-- Given `"85%"` in a probability column, when parsed, then value is `0.85` (number)
-- Given `"150%"`, when parsed, then value is `1.5` (no clamping)
-- Given `"1/2/2026"` in a date column, when parsed, then value is `"2026-01-02"` (US locale: month/day/year)
-- Given `"02/30/2026"` (invalid date), when parsed, then value is `null` and a warning is added
-- Given `"Yes"` in a boolean column, when parsed, then value is `true`
-- Given an empty string in a boolean column, when parsed, then value is `false`
-- Given a column that is entirely empty across all data rows, when parsed, then its mapping status is `'empty_skipped'`
-- Given duplicate column headers `"Stage", "Stage"`, when parsed, then first is mapped, second has status `'duplicate_skipped'`
-- Given `"TBD"` in a deal_size column, when parsed, then value is `null` (not a crash)
+- Given a CSV with 14 preamble rows and a header at row 15, when `parseCSV` is called, then the 14 preamble rows are discarded and data rows are parsed
+- Given a row containing ≥3 known column keywords (case-insensitive), when `detectHeaderRow` scans, then it returns the index of the **first** matching row and stops scanning
+- Given a header row detected but all data rows below are empty/unparseable for numeric/date columns, when validated, then return error `{"error": "invalid_header_alignment", "message": "Detected header row does not align with data. Check that the CSV is not corrupted."}`
+- Given `"$1,234,567.89"`, when parsed as currency, then return `1234567.89`
+- Given `"75%"`, when parsed as percentage, then return `0.75`
+- Given `"3/15/2025"`, when parsed as date, then return `"2025-03-15"`
+- Given `"15-Mar-25"` (two-digit year), when parsed as date with pivot rule (00-49→2000s), then return `"2025-03-15"`
+- Given `"Yes"`, when parsed as boolean, then return `true`; given `"No"` or `""`, return `false`
+- Given deal_size values where some are ≤$100 and median >$10,000, when parsed, then include anomaly warning in `warnings`
+- Given unrecognized columns, when mapped, then store in `metadata` (max 20 keys, 4KB total); excess silently dropped
 
 **Validation:**
 ```bash
-npm test
 npm run lint
 ```
 
@@ -132,138 +48,167 @@ npm run lint
 
 **Acceptance Criteria:**
 
-- Given a valid `.csv` file under 10MB, when uploaded, then HTTP 200 with `ParseResult`
-- Given a `.xlsx` file, when uploaded, then HTTP 400 with "Only .csv files are accepted"
-- Given a 15MB `.csv` file, when uploaded, then HTTP 413 with size limit message
-- Given a 0-byte `.csv` file, when uploaded, then HTTP 400 with "The uploaded file is empty"
-- Given a CSV with only a header row and no data rows, when uploaded, then HTTP 400 with "No data rows found"
-- Given a malformed CSV (unclosed quotes), when uploaded, then HTTP 400 with parse error message and up to 3 Papa Parse errors listed
-- Given a CSV with Windows line endings (CRLF), when uploaded, then parsed correctly (HTTP 200)
+- Given a valid CSV upload, when preview is called, then parsed data is staged in `import_staging` and a UUID token + summary is returned
+- Given a valid `import_token`, when confirm is called within 10 minutes, then staged data is passed to the upsert layer (TASK-003) and staging rows are deleted
+- Given an expired token (>10 min old, exclusive boundary), when confirm is called, then HTTP 400 with `invalid_token`
+- Given two concurrent confirm requests for the same token, when serialized by `BEGIN IMMEDIATE`, then exactly one succeeds and the other gets `invalid_token`
+- Given app startup, when the staging cleanup runs, then all staging rows older than 10 minutes are deleted
+- Given a file with BOM marker (`\uFEFF`), when uploaded, then BOM is stripped before parsing
 
 **Validation:**
 ```bash
-npm test
 npm run lint
 ```
 
-### TASK-CSV-IMPORT-EXPORT-003-import-wizard-ui: TASK-CSV-IMPORT-EXPORT-003-import-wizard-ui.md
+### TASK-CSV-IMPORT-EXPORT-003-seller-detection-upsert: TASK-CSV-IMPORT-EXPORT-003-seller-detection-upsert.md
 
 **Acceptance Criteria:**
 
-- Given user drops a valid CSV, when file is uploaded successfully, then wizard advances to Step 2 showing column mappings
-- Given all columns are auto-mapped and no empty owners exist, when user reviews Step 2, then "Next" button is enabled
-- Given CSV has no recognizable header row, when Step 2 renders, then all columns show manual mapping dropdowns
-- Given some rows have empty Opportunity Owner, when Step 2 renders, then default-seller dropdown appears and "Next" is disabled until selection is made
-- Given user is on Step 3, when preview renders, then exactly 5 rows are shown with mapped headers
-- Given user clicks "Confirm Import" on Step 4, when clicked, then a POST request is sent to the upsert API (TASK-004) with `ParseResult` + selected default seller (if any)
-- Given file upload fails validation, when error returns, then wizard stays on Step 1 with error message displayed
-- Given user is on any step, when they click a previous step indicator, then they can navigate back without losing state
+- Given parsed opportunities with owner names, when `commitImport` runs, then each unique owner name is resolved to a seller_id (case-insensitive, whitespace-normalized match; create if not found)
+- Given an owner field that is empty, when resolving, then associate with seller named "Unassigned" (created if it doesn't exist)
+- Given an owner name with extra whitespace ("Arnold  Britto"), when normalizing, then collapse to single spaces and trim before matching
+- Given a duplicate account (same normalized name + same seller), when upserting, then update the existing record (overwrite all fields including nulls)
+- Given a duplicate opportunity (same normalized name + same account), when upserting, then update the existing record, set `updated_at`, and **preserve all attached tasks unchanged**
+- Given opportunity metadata on re-import, when upserting, then fully replace metadata (not merge)
+- Given the entire import, when wrapped in `BEGIN IMMEDIATE`, then it is all-or-nothing — any failure rolls back everything
+- Given `SQLITE_BUSY` error, when caught, then retry once after 100ms; on second failure return `{"error": "database_busy", "message": "Database is busy. Please try again."}`
+- Given 0 valid parsed rows, when `commitImport` is called, then return error `{"error": "no_valid_rows", "message": "No valid data rows could be parsed from the CSV"}`
 
 **Validation:**
 ```bash
-npm test
 npm run lint
 ```
 
-### TASK-CSV-IMPORT-EXPORT-004-account-opportunity-upsert: TASK-CSV-IMPORT-EXPORT-004-account-opportunity-upsert.md
+### TASK-CSV-IMPORT-EXPORT-004-import-wizard-ui: TASK-CSV-IMPORT-EXPORT-004-import-wizard-ui.md
 
 **Acceptance Criteria:**
 
-- Given 107 parsed rows with valid data, when import is confirmed, then all rows are committed in a single transaction and `ImportSummary` counts are accurate
-- Given a row with `sf_opportunity_id` matching an existing opportunity, when upserted, then the existing record is updated (not duplicated)
-- Given a row without `sf_opportunity_id` but matching `(name, account_id)` case-insensitive, when upserted, then the existing record is updated
-- Given name-based dedup was used for any row, when summary is returned, then `warnings` includes the name-based matching warning
-- Given a row with empty `opportunity name`, when processed, then the row is skipped and added to `errors[]` with reason "Missing opportunity name"
-- Given a row with empty `account name`, when processed, then the row is skipped and added to `errors[]` with reason "Missing account name"
-- Given ALL rows fail validation, when import runs, then transaction is rolled back and HTTP 400 is returned
-- Given a second import request for the same seller while one is running, when received, then HTTP 409 is returned
-- Given an account has zero opportunities after the import transaction, when transaction commits, then the account is deleted
-- Given opportunities exist in DB but are absent from the re-imported CSV, when import completes, then those opportunities are retained (not deleted)
-- Given two CSV rows with the same opportunity name under the same account (no sf_opportunity_id), when processed, then the second row overwrites the first
+- Given a valid CSV file selected, when "Upload" is clicked, then call `POST /api/import/preview` with multipart form data and transition to preview state on success
+- Given the preview state, when the summary is displayed, then show sellers, accounts, opportunities (new vs existing), and total pipeline value formatted with `$` and commas
+- Given warnings in the preview response, when displayed, then show in a yellow-background box
+- Given the preview state, when "Confirm Import" is clicked, then call `POST /api/import/confirm` with the `import_token` and transition to result state
+- Given the preview state, when "Cancel" is clicked, then discard token and return to upload state (no API call needed — TTL handles cleanup)
+- Given an expired token (countdown reaches 0), when displayed, then show "Import session expired" message and return to upload state
+- Given all deal sizes are null, when displaying total pipeline value, then show "$0"
+- Given a network error on either request, when caught, then display error message with a "Try Again" button
 
 **Validation:**
 ```bash
-npm test
 npm run lint
 ```
 
-### TASK-CSV-IMPORT-EXPORT-005-import-summary-display: TASK-CSV-IMPORT-EXPORT-005-import-summary-display.md
+### TASK-CSV-IMPORT-EXPORT-005-csv-export: TASK-CSV-IMPORT-EXPORT-005-csv-export.md
 
 **Acceptance Criteria:**
 
-- Given a successful import with 50 created opportunities and $1,234,567 total value, when summary renders, then all counts are correct and deal value shows as "$1,234,567"
-- Given `totalDealValue` is 0, when summary renders, then deal value shows "$0" (not blank)
-- Given `dedupMethod` is `'name_based'`, when summary renders, then amber warning banner is visible with the exact warning text from REQ-004
-- Given 3 error rows, when summary renders, then all 3 are shown inline with row number and reason
-- Given 15 error rows, when summary renders, then first 5 are shown with "Show 10 more" toggle
-- Given ALL rows failed (import returned HTTP 400), when summary renders, then error banner is shown, stats are hidden, full error list is displayed
-- Given user clicks "Import Another CSV", when clicked, then wizard resets to Step 1
-- Given user clicks "Go to Dashboard", when clicked, then navigation goes to `/dashboard?seller={sellerId}`
+- Given a valid seller_id with tasks, when `GET /api/export/tasks` is called, then return a CSV file containing all tasks across all opportunities for that seller
+- Given a valid seller_id with opportunities, when `GET /api/export/opportunities` is called, then return a CSV file sorted by deal_size descending (nulls last)
+- Given null fields in any record, when generating CSV, then export as empty string (not the literal string "null")
+- Given deal_size values, when exporting, then output raw numbers with no currency formatting
+- Given a cell value starting with `=`, when generating CSV, then prefix with `'` (e.g., `=SUM(A1)` → `'=SUM(A1)`)
+- Given a seller with no tasks/opportunities, when exporting, then return CSV with headers only (no data rows)
+- Given an opportunity with metadata JSON, when exporting opportunities, then exclude metadata (only named fields exported)
+- Given a seller name "Arnold Britto", when generating filename, then produce `tasks-Arnold-Britto-2026-03-23.csv`
+- Given a seller name with special characters, when sanitizing, then strip to `[a-zA-Z0-9_-]`, truncate to 50 chars, or fall back to "export"
 
 **Validation:**
 ```bash
-npm test
-npm run lint
-```
-
-### TASK-CSV-IMPORT-EXPORT-006-csv-export: TASK-CSV-IMPORT-EXPORT-006-csv-export.md
-
-**Acceptance Criteria:**
-
-- Given a seller with 10 tasks across 3 opportunities, when task export is requested, then a CSV downloads with correct filename, 10 data rows + 1 header row, and all columns populated
-- Given a seller with 5 opportunities, when opportunity export is requested, then a CSV downloads with correct filename, 5 data rows, and metadata keys are NOT included
-- Given a cell value of `=SUM(A1:A10)`, when exported, then CSV contains `'=SUM(A1:A10)` (single-quote prefix)
-- Given a cell value of `  =cmd|' /C calc'!A0` (leading whitespace + formula), when exported, then the value is prefixed with `'` (trimmed for check, original prefixed)
-- Given a cell value of `-normal text`, when exported, then CSV contains `'-normal text` (leading dash triggers protection)
-- Given a cell value of `Regular text`, when exported, then CSV contains `Regular text` (no modification)
-- Given a cell value containing a comma (e.g., `Acme, Inc.`), when exported, then the cell is quoted per RFC 4180: `"Acme, Inc."`
-- Given a cell value containing a double quote (e.g., `He said "hi"`), when exported, then escaped per RFC 4180: `"He said ""hi"""`
-- Given a seller with zero tasks, when task export is requested, then a CSV with headers only is downloaded
-- Given an invalid seller ID, when export is requested, then HTTP 404 with NOT_FOUND error
-
-**Validation:**
-```bash
-npm test
 npm run lint
 ```
 
 ### TASK-OPPORTUNITY-TASK-MANAGEMENT-001-task-data-access-layer: TASK-OPPORTUNITY-TASK-MANAGEMENT-001-task-data-access-layer.md
 
+**Acceptance Criteria:**
+
+- Given the tasks table has 3 tasks (open, in_progress, completed) for an opportunity, when `getTasksByOpportunityId` is called, then tasks are returned sorted: open first, then in_progress, then completed; within each group by due_date ASC (nulls last), then created_at ASC
+- Given valid task creation input, when `createTask` is called, then a new row is inserted with a UUID `id`, UTC `created_at`/`updated_at`, and the row is returned
+- Given a task ID that exists, when `updateTask` is called with `{title: "new"}`, then only `title` and `updated_at` are changed
+- Given a task ID that does not exist, when `updateTask` is called, then `null` is returned (no error thrown)
+- Given a task ID that does not exist, when `deleteTask` is called, then `false` is returned
+- Given the `taskCreateSchema`, when input `{title: "   "}` is validated, then it rejects (trim + min 1)
+- Given the `taskUpdateSchema`, when an empty object is validated, then it rejects ("At least one field required")
+
 **Validation:**
 ```bash
-npm test
 npm run lint
 ```
 
 ### TASK-OPPORTUNITY-TASK-MANAGEMENT-002-opportunity-detail-page: TASK-OPPORTUNITY-TASK-MANAGEMENT-002-opportunity-detail-page.md
 
+**Acceptance Criteria:**
+
+- Given a valid opportunity ID with 3 tasks, when navigating to the detail page, then the opportunity metadata is displayed with all 9 fields and tasks are listed in correct sort order
+- Given an opportunity with null `deal_size` and null `next_step`, when the page renders, then those fields show "—"
+- Given an invalid opportunity ID, when navigating to the detail page, then the 404 page is shown
+- Given an opportunity with 0 tasks, when the page renders, then the empty state "Add your first task" prompt is shown
+- Given the metadata section, when rendered, then all fields are read-only (no edit controls)
+
 **Validation:**
 ```bash
-npm test
 npm run lint
 ```
 
 ### TASK-OPPORTUNITY-TASK-MANAGEMENT-003-task-creation-form: TASK-OPPORTUNITY-TASK-MANAGEMENT-003-task-creation-form.md
 
+**Acceptance Criteria:**
+
+- Given the form is displayed, when a user enters a title and clicks "Add Task", then a new task is created and appears in the task list
+- Given an empty title, when the form is submitted, then an inline validation error "Title is required" is shown and no network request occurs (client-side Zod check)
+- Given a title of "   " (whitespace only), when submitted, then the server action rejects with a validation error (Zod trims + min 1)
+- Given a title > 500 characters, when submitted, then the error "Title must be 500 characters or fewer" is shown
+- Given the submit button, when a server action is in-flight, then the button is disabled (prevents double-click)
+- Given a successful creation, when the action completes, then `created_at` and `updated_at` are set to current UTC timestamp
+- Given a due date in the past, when submitted, then it is accepted (no past-date restriction)
+
 **Validation:**
 ```bash
-npm test
 npm run lint
 ```
 
 ### TASK-OPPORTUNITY-TASK-MANAGEMENT-004-inline-task-editing: TASK-OPPORTUNITY-TASK-MANAGEMENT-004-inline-task-editing.md
 
+**Acceptance Criteria:**
+
+- Given a task in viewing mode, when the user clicks the title field, then it transforms into a text input with the current value
+- Given an edited title field, when the user presses Enter, then the update is saved and the field returns to viewing mode with the new value
+- Given an edited field, when the user presses Escape, then the field reverts to the original value
+- Given a field that was focused but not changed, when the user blurs, then no network request is made
+- Given a successful update, when the action completes, then `updated_at` is updated to the current UTC timestamp
+- Given a network error during save, when the action fails, then an inline error message is shown and the field reverts to the last known server value
+- Given a task that was deleted by another user, when the user tries to save an edit, then `{success: false, error: "not_found", message: "This task has been deleted."}` is returned and an error toast is shown
+
 **Validation:**
 ```bash
-npm test
 npm run lint
 ```
 
-### TASK-OPPORTUNITY-TASK-MANAGEMENT-005-task-deletion: TASK-OPPORTUNITY-TASK-MANAGEMENT-005-task-deletion.md
+### TASK-OPPORTUNITY-TASK-MANAGEMENT-005-task-completion-toggle: TASK-OPPORTUNITY-TASK-MANAGEMENT-005-task-completion-toggle.md
+
+**Acceptance Criteria:**
+
+- Given an open task, when the user clicks the checkbox, then the task status changes to "completed", the checkbox shows as checked, and the task text renders with strikethrough + muted gray
+- Given a completed task, when the user clicks the checkbox, then the task status changes to "open", strikethrough is removed, and normal styling is restored
+- Given a task with status "in_progress", when the user clicks the checkbox, then the status changes to "completed" (skips in_progress → open)
+- Given a rapid double-click (< 300ms), when the second click occurs, then it is ignored (checkbox is disabled while in-flight)
+- Given a completed task in the task list, when the list renders, then completed tasks are sorted to the bottom
 
 **Validation:**
 ```bash
-npm test
+npm run lint
+```
+
+### TASK-OPPORTUNITY-TASK-MANAGEMENT-006-task-deletion: TASK-OPPORTUNITY-TASK-MANAGEMENT-006-task-deletion.md
+
+**Acceptance Criteria:**
+
+- Given a task, when the user clicks the delete button, then a confirmation dialog appears with "Delete task '[title]'? This cannot be undone."
+- Given the confirmation dialog is open, when the user clicks "Confirm", then the task is deleted and removed from the list
+- Given the confirmation dialog is open, when the user clicks "Cancel" or presses Escape, then the dialog closes and the task is unchanged
+- Given the last task on an opportunity is deleted, when the list refreshes, then the empty state "Add your first task" is shown
+- Given a task that was already deleted by another user, when the user confirms deletion, then `{success: false, error: "not_found", message: "This task has been deleted."}` is returned, the dialog closes, and an error toast is shown
+
+**Validation:**
+```bash
 npm run lint
 ```
 
@@ -271,15 +216,13 @@ npm run lint
 
 **Acceptance Criteria:**
 
-- Given a fresh database, when `seedSellers()` runs, then exactly 4 seller records exist with the specified names and null emails
-- Given `seedSellers()` has already run, when it runs again, then no duplicate records are created (idempotent)
-- Given a name "arnold britto" (lowercase), when `findOrCreateSeller()` is called, then the existing "Arnold Britto" record is returned (no new record)
-- Given a name " Arnold Britto " (extra whitespace), when `findOrCreateSeller()` is called, then the existing record is returned after trimming
-- Given an unknown name "Jane Doe", when `findOrCreateSeller()` is called, then a new seller record is created with null email and returned
+- Given a fresh database with no sellers, when `hasSellers()` is called, then it returns false
+- Given sellers created by CSV import, when `getAllSellers()` is called, then sellers are returned sorted alphabetically by name
+- Given no sellers in the database, when the app root page loads, then the import empty state is shown (plus icon + "Add data" file picker)
+- Given sellers exist after import, when the root page loads, then redirect to the first seller's dashboard
 
 **Validation:**
 ```bash
-npm test
 npm run lint
 ```
 
@@ -287,14 +230,15 @@ npm run lint
 
 **Acceptance Criteria:**
 
-- Given any page under `/sellers/[sellerId]/...`, when the page renders, then the seller selector is visible with all sellers listed
-- Given the selector shows 4 sellers, when the user clicks "Shwetha Vincy", then the browser navigates to `/sellers/{shwetha-id}/dashboard`
-- Given seller "Arnold Britto" is currently selected, when the page renders, then "Arnold Britto" has a visual active indicator
-- Given only one seller exists in the system, when the page renders, then the selector still appears with that one option
+- Given sellers exist in the database, when the page loads with no `?seller=` param, then the dropdown defaults to localStorage value or first alphabetically
+- Given a user selects a seller from the dropdown, when the selection changes, then the URL updates to `?seller=<id>` and localStorage is written
+- Given an invalid seller ID in the URL, when the page loads, then redirect to the default seller
+- Given no sellers in the database, when the page loads, then redirect to import page with "Add data" empty state
+- Given localStorage is unavailable (private browsing), when the page loads with no URL param, then fall back to first seller alphabetically without errors
+- Given any page in the app, when rendered, then the seller selector is visible in the navigation bar
 
 **Validation:**
 ```bash
-npm test
 npm run lint
 ```
 
@@ -302,50 +246,141 @@ npm run lint
 
 **Acceptance Criteria:**
 
-- Given a seller with 3 overdue tasks, when the dashboard loads, then the "Overdue" section shows exactly those 3 tasks sorted by due date ascending
-- Given a seller with tasks due Monday through Friday of the current week, when the dashboard loads on Wednesday, then "Due This Week" shows tasks from Wednesday through Sunday (not past days)
-- Given a seller with 15 opportunities, when the dashboard loads, then "Top Deals" shows the 10 with highest deal_size and a "View All Opportunities" link
-- Given a seller with no tasks and no opportunities (Prerana), when the dashboard loads, then each section shows an empty state message (e.g., "No overdue tasks", "No tasks due this week", "No opportunities yet")
-- Given a seller whose last import was March 15, when the dashboard loads, then "Last imported: Mar 15, 2025" is displayed
-- Given a seller with no imports, when the dashboard loads, then "No imports yet" is displayed
-- Given a task with null due_date, when the dashboard loads, then that task does NOT appear in overdue or due-this-week sections
+- Given overdue tasks, then show opportunity name, task title, owner, days overdue (red styling)
+- Given this-week tasks, then show opportunity name, task title, owner, due date
+- Given unscheduled tasks, then show opportunity name, task title, owner, "No due date" label
+- Given ≥5 opportunities, then top deals shows exactly 5 unique opportunities by deal_size DESC, tie-break name ASC
+- Given 1–4 opportunities, then top deals shows all of them
+- Given no tasks, then show "No tasks yet — import a CSV and create tasks to see your daily priorities"
+- Given no opportunities, then show "No opportunities found — import a CSV to get started"
+- Given each item, when clicked, then navigate to `/opportunities/<id>`
+- Given the page load, then ≤3 SQL queries are executed
 
 **Validation:**
 ```bash
-npm test
 npm run lint
 ```
 
-### TASK-SELLER-DASHBOARD-004-account-list-view: TASK-SELLER-DASHBOARD-004-account-list-view.md
+### TASK-SELLER-DASHBOARD-004-opportunity-list-view: TASK-SELLER-DASHBOARD-004-opportunity-list-view.md
 
 **Acceptance Criteria:**
 
-- Given a seller with 3 accounts, when the page loads, then all 3 accounts are listed sorted by total deal value descending
-- Given an account with 5 opportunities totaling $500,000, when the page renders, then it shows "5 opportunities" and "$500,000"
-- Given an account where all opportunities have null deal_size, when the page renders, then total shows "$0"
-- Given clicking an account row, when the click occurs, then the browser navigates to that account's opportunity list page
+- Given opportunities, then sorted by deal_size DESC (highest first), tie-break name ASC
+- Given null deal_size, then display as "—" and sort to bottom
+- Given deal_size 1234567.89, then display as "$1,234,567.89"
+- Given >25 opportunities, then paginate at 25/page with numbered controls + Previous/Next
+- Given page 2 selected, then show opportunities 26–50
+- Given a row click, then navigate to `/opportunities/<id>`
+- Given table columns: Opportunity Name, Account Name, Deal Size, Stage, Close Date, Task Count
 
 **Validation:**
 ```bash
-npm test
 npm run lint
 ```
 
-### TASK-SELLER-DASHBOARD-005-opportunity-list-view: TASK-SELLER-DASHBOARD-005-opportunity-list-view.md
-
-**Acceptance Criteria:**
-
-- Given an account with 5 opportunities of varying deal sizes, when the page loads, then opportunities are sorted by deal_size descending
-- Given two opportunities with the same deal_size ($100,000), when sorted, then the one with the earlier close_date appears first
-- Given an opportunity with null deal_size, when sorted, then it appears after all non-null deal_size opportunities
-- Given two opportunities with the same deal_size and one has null close_date, when sorted, then the null close_date appears after non-null close_dates within that tier
-- Given an opportunity with 2 open tasks and 1 completed task, when the page renders, then "2 open tasks" is shown
-- Given an opportunity with 0 tasks, when the page renders, then "0 open tasks" is shown
-- Given clicking an opportunity row, when the click occurs, then the browser navigates to the opportunity detail page
+### TASK-SELLER-DASHBOARD-index: Seller Dashboard — Task Index
 
 **Validation:**
 ```bash
-npm test
+npm run lint
+```
+
+### TASK-SERVER-INFRASTRUCTURE-001-database-initialization: TASK-SERVER-INFRASTRUCTURE-001-database-initialization.md
+
+**Acceptance Criteria:**
+
+- Given the app starts for the first time, when `getDb()` is called, then the database file is created at `./data/sales-tasks.db` with WAL mode, foreign keys enabled, and all tables present
+- Given the app starts and tables already exist, when `getDb()` is called, then no errors occur and no data is lost
+- Given a write function is passed to `withTransaction()`, when it throws, then the transaction is rolled back and the error is re-thrown
+- Given two concurrent write transactions, when both use `BEGIN IMMEDIATE`, then one waits (up to `busy_timeout`) rather than corrupting data
+- Given the schema version in `meta` differs from the app's expected version, when the app starts, then a warning is logged but the app continues normally
+
+**Validation:**
+```bash
+npm run lint
+```
+
+### TASK-SERVER-INFRASTRUCTURE-002-structured-logging: TASK-SERVER-INFRASTRUCTURE-002-structured-logging.md
+
+**Acceptance Criteria:**
+
+- Given a call to `logger.info("import_started", "CSV import initiated", {seller_id: "abc"})`, when executed, then stdout receives one valid JSON line with all required fields
+- Given a call to `logger.error(...)` with an Error in context, when `NODE_ENV=production`, then no stack trace appears in the output
+- Given a call to `logger.error(...)` with an Error in context, when `NODE_ENV=development`, then the stack trace IS included for debugging
+- Given context containing `deal_size`, `account_name`, or `opportunity_name` keys, when logged, then those keys are stripped from the output and a warning is logged
+
+**Validation:**
+```bash
+npm run lint
+```
+
+### TASK-SERVER-INFRASTRUCTURE-003-canonical-error-shape: TASK-SERVER-INFRASTRUCTURE-003-canonical-error-shape.md
+
+**Acceptance Criteria:**
+
+- Given a call to `apiError(400, "validation_error", "Title is required")`, when the response is read, then the body is `{"error":"validation_error","message":"Title is required"}` with status 400 and `Content-Type: application/json`
+- Given a call to `actionError("not_found", "Opportunity not found")`, when the result is inspected, then it equals `{success: false, error: "not_found", message: "Opportunity not found"}`
+- Given a ZodError with multiple issues, when `formatZodError()` is called, then it returns a comma-separated string of human-readable issue messages
+- Given any error response, when inspected, then no stack trace or internal path information is present
+
+**Validation:**
+```bash
+npm run lint
+```
+
+### TASK-SERVER-INFRASTRUCTURE-004-middleware-cors-bodysize-csp: TASK-SERVER-INFRASTRUCTURE-004-middleware-cors-bodysize-csp.md
+
+**Acceptance Criteria:**
+
+- Given a request to `/api/health` with `Origin: https://different-domain.com`, when middleware runs, then the response is 403 with `{"error":"cors_rejected","message":"Cross-origin requests not allowed"}`
+- Given a same-origin request to any `/api/*` route, when the response is sent, then it includes `Content-Security-Policy` and `X-Content-Type-Options` headers
+- Given a POST to `/api/tasks` with a 2MB JSON body, when `enforceBodySize` runs with 1MB limit, then a 413 error is returned before the full body is buffered
+- Given a POST to `/api/import/preview` with a 5MB body, when the route uses the 10MB limit, then the request proceeds normally
+- Given any API response (non-CSV), when inspected, then `Content-Type` is `application/json`
+
+**Validation:**
+```bash
+npm run lint
+```
+
+### TASK-SERVER-INFRASTRUCTURE-005-health-check-endpoint: TASK-SERVER-INFRASTRUCTURE-005-health-check-endpoint.md
+
+**Acceptance Criteria:**
+
+- Given a GET request to `/api/health`, when the server is running, then the response is HTTP 200 with body `{"status":"ok","timestamp":"<valid ISO 8601>"}` and `Content-Type: application/json`
+- Given a GET request to `/api/health`, when measured, then the response time is under 100ms at p95
+- Given the database is locked or corrupted, when `/api/health` is called, then it still returns 200 (no DB dependency)
+
+**Validation:**
+```bash
+npm run lint
+```
+
+### TASK-SERVER-INFRASTRUCTURE-006-page-view-tracking: TASK-SERVER-INFRASTRUCTURE-006-page-view-tracking.md
+
+**Acceptance Criteria:**
+
+- Given a call to `trackPageView("seller-1", "/dashboard")`, when the database is available, then a row is inserted into `page_views` with the correct seller_id, page, and ISO 8601 timestamp
+- Given a call to `trackPageView(null, "/")`, when the database is available, then a row is inserted with `seller_id = null`
+- Given a database error during insert (e.g., disk full, locked beyond timeout), when `trackPageView()` is called, then it logs a warning and returns without throwing
+- Given 50 calls per day for 365 days, when the table is queried, then ~18K rows exist (~1MB) — acceptable per spec
+
+**Validation:**
+```bash
+npm run lint
+```
+
+### TASK-SERVER-INFRASTRUCTURE-007-frontend-baseline-configuration: TASK-SERVER-INFRASTRUCTURE-007-frontend-baseline-configuration.md
+
+**Acceptance Criteria:**
+
+- Given the app is loaded on a 1024px+ viewport, when inspecting the layout, then the page uses `<main>` and `<nav>` semantic elements
+- Given an interactive element (button, link, input) receives focus via keyboard, when inspected, then a visible focus indicator (outline or ring) is displayed
+- Given a table is rendered on a 768–1023px viewport, when the table exceeds viewport width, then it scrolls horizontally without content overflow or overlap
+- Given the page load is measured with 500 opportunities, when measured at p95, then server render completes in under 500ms (NFR-001 — this task sets the structural foundation; actual query performance depends on data layer tasks)
+
+**Validation:**
+```bash
 npm run lint
 ```
 
@@ -353,7 +388,39 @@ npm run lint
 
 ```bash
 # All tests must pass before proceeding to next milestone
-npm test && npm run lint
+npm run lint
+```
+
+## Milestone 2 (Integration Verification)
+
+### TASK-007: TASK-007-integration-smoke-test.md
+
+**Acceptance Criteria:**
+
+- Given a fresh install (`rm -rf node_modules && npm install`), When I run `npm run dev`, Then the server starts within 30 seconds
+- Given the running server, When I request each route, Then each returns a non-error status:
+  - `/` (home/dashboard) returns 200
+  - `/sellers/[sellerId]/opportunities` returns 200
+  - `/sellers/[sellerId]/opportunities/[opportunityId]` returns 200
+  - `/api/health` returns 200
+  - `/api/sellers` returns 200
+  - `POST /api/import/preview` returns 200 (with valid CSV)
+  - `POST /api/import/confirm` returns 200 (with valid token)
+  - `GET /api/export/tasks?seller_id=X` returns 200
+  - `GET /api/export/opportunities?seller_id=X` returns 200
+- Given a fresh database (delete any local DB), When the app starts, Then it initializes without errors and critical flows work
+- Given the full test suite, When I run `npm test`, Then all tests pass with 0 failures
+
+**Validation:**
+```bash
+npm run lint
+```
+
+### Milestone 2 Gate
+
+```bash
+npm run lint
+npm test
 ```
 
 ## Rules

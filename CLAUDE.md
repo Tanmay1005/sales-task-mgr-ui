@@ -1,49 +1,46 @@
-# CLAUDE.md — Sales Task Management Tool
-
-## Project Overview
-Internal sales task management tool. Ingests Salesforce CSV exports, displays value-sorted deal dashboard, and provides lightweight task CRUD. Single-team, single-deployment on Replit.
+# Sales Task Management Tool
 
 ## Tech Stack
-- **Runtime:** Node.js
-- **Frontend:** (TBD — likely React or vanilla JS)
-- **Backend:** Express.js
-- **Database:** SQLite with WAL mode (`better-sqlite3` or `sql.js` fallback)
-- **CSV Parsing:** Papa Parse
-- **NLP (v2):** Claude CLI subprocess
-- **Deployment:** Replit (private)
+Next.js 14+ (App Router), better-sqlite3 (SQLite), PapaParse (CSV parsing), Zod (validation), Tailwind CSS 3+, json2csv (CSV export)
 
 ## Directory Structure
 ```
-src/
-  server/        # Express API routes and middleware
-  db/            # SQLite schema, migrations, queries
-  csv/           # CSV parsing, column mapping, import logic
-  dashboard/     # Dashboard data aggregation
-  tasks/         # Task CRUD operations
-  export/        # CSV export with formula injection prevention
-public/          # Static frontend assets
-sample-data/     # Sample Salesforce CSV exports
+app/                  # Next.js App Router pages and layouts
+  api/                # API route handlers
+  (dashboard)/        # Dashboard and seller views
+components/           # Shared React components
+lib/                  # Database access, CSV parsing, validation schemas
+hooks/                # Custom React hooks
+public/               # Static assets
+data/                 # SQLite database (sales-tasks.db)
+docs/                 # Documentation (metrics-queries.sql)
 ```
 
 ## Key Commands
 ```bash
-npm install          # Install dependencies
-npm run dev          # Start dev server
-npm run build        # Build for production
-npm start            # Start production server
-npm test             # Run tests
-npm run lint         # Lint and type-check
+npm install           # Install dependencies
+npm run dev           # Start dev server
+npm run build         # Production build
+npm run lint          # Run linter
+npm start             # Start production server
 ```
 
-## Code Conventions
-- TypeScript strict mode
-- SQLite WAL mode for concurrent reads
-- All CSV exports must sanitize against formula injection (`=`, `+`, `-`, `@`, `\t`, `\r`)
-- Salesforce Opportunity ID is the preferred dedup key; fall back to name-based matching
-- Date logic uses server timezone (US Eastern assumed)
+## App Architecture
+- **Routing:** Next.js App Router with file-based routing
+- **Layout:** Single shared layout with seller selector persisted in localStorage
+- **Data flow:** Server-confirmed mutations only — no optimistic UI updates
+- **Database:** Single SQLite file (`./data/sales-tasks.db`), `CREATE TABLE IF NOT EXISTS` (no migration framework), no seed data — starts empty
+- **First run:** Empty state with import CTA; sellers created from CSV import
+- **API:** Next.js API routes for all data mutations and queries
+- **State:** Server state via fetch; seller selection in localStorage
 
-## Architecture Summary
-CSV Import → Papa Parse → Column Mapper → SQLite (sellers, accounts, opportunities, tasks)
-Dashboard reads SQLite, sorts by deal value. Task CRUD is direct DB operations.
-Data model: Seller → Account → Opportunity → Task (strict hierarchy).
-No auth layer. No real-time sync. No external API calls (v1).
+## Code Conventions
+- Use Tailwind CSS utility classes for all styling. No inline styles.
+- Components in `components/` as PascalCase files (e.g., `TaskList.tsx`)
+- Pages and layouts in `app/` following Next.js App Router conventions
+- Lib modules in `lib/` as camelCase files (e.g., `csvParser.ts`)
+- Validate all inputs with Zod schemas
+- Display null/empty fields as "—"
+- Sanitize CSV exports against formula injection (prefix `=`, `+`, `-`, `@` cells)
+- Use TypeScript strict mode throughout
+- Server-side structured logging (JSON format)

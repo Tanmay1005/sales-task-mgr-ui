@@ -1,42 +1,31 @@
-import { getAllSellers, getSellerById } from '@/lib/db/sellers';
-import { Sidebar } from '@/components/layout/sidebar';
-import Link from 'next/link';
-import { tokens } from '@/lib/design-tokens';
+import { getAllSellers, getSellerById } from '@/lib/database/sellers';
+import { redirect } from 'next/navigation';
+import { NavBar } from '@/components/NavBar';
 
-type Props = {
+export const dynamic = 'force-dynamic';
+
+export default function SellerLayout({
+  children,
+  params,
+}: {
   children: React.ReactNode;
-  params: Promise<{ sellerId: string }>;
-};
-
-export default async function SellerLayout({ children, params }: Props) {
-  const { sellerId } = await params;
+  params: { sellerId: string };
+}) {
   const sellers = getAllSellers();
-  const currentSeller = getSellerById(sellerId);
+  const seller = getSellerById(params.sellerId);
 
-  if (!currentSeller) {
-    return (
-      <div style={{ padding: '2rem', textAlign: 'center' }}>
-        <h1 style={{ ...tokens.typography.sectionTitle, color: tokens.colors.danger[800], marginBottom: tokens.spacing.sm }}>
-          Seller not found
-        </h1>
-        <p style={{ color: tokens.colors.gray[500], marginBottom: tokens.spacing.lg }}>
-          No seller matches the ID in the URL.
-        </p>
-        <Link href="/" className="btn btn-primary focus-ring">
-          Go to home
-        </Link>
-      </div>
-    );
+  if (!seller && sellers.length > 0) {
+    redirect(`/sellers/${sellers[0].id}`);
+  }
+
+  if (!seller) {
+    redirect('/import');
   }
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh' }}>
-      <Sidebar
-        sellers={sellers}
-        currentSellerId={sellerId}
-        currentSellerName={currentSeller.name}
-      />
-      <main style={{ flex: 1, minWidth: 0, backgroundColor: tokens.colors.gray[50] }}>
+    <div className="min-h-screen">
+      <NavBar sellers={sellers} selectedSellerId={params.sellerId} />
+      <main className="max-w-7xl mx-auto px-4 py-6">
         {children}
       </main>
     </div>

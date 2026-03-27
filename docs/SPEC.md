@@ -1,759 +1,545 @@
 # Sales Task Management Tool — Product Requirements Document
 
-**Project:** Retail CPG Sales Task Manager
-**Version:** 3.0 (MVP — round-2 adversarial-review consolidation)
-**Date:** March 19, 2026
-**Status:** Engineering Spec — Pending Pre-Sprint Spikes (see Open Questions)
+**Version:** 1.1
+**Date:** March 23, 2026
+**Status:** Ready for implementation — CONDITIONAL: Open Questions #1 and #2 (HIGH impact) must be resolved by product owner before development begins. Implementation may proceed for all requirements not dependent on those answers.
+**Target:** Claude Code (AI coding agent)
+**Framework:** Next.js App Router, SQLite via better-sqlite3, Tailwind CSS
+**Deployment:** Replit
 
 ---
 
 ## 1. Problem Statement
 
+Retail CPG sellers receive Salesforce pipeline data as CSV exports but lack a lightweight tool to organize deals by value and track deal-closing tasks against each opportunity. Today, sellers manually process CSV exports in spreadsheets, losing task context across sessions and lacking a prioritized view of their highest-value deals. This tool provides a single-screen "Today" dashboard that auto-prioritizes by deal value and due date, with manual task CRUD against each opportunity — replacing the spreadsheet workflow for 4 sellers managing ~107 opportunities (~$47M pipeline).
 
-1. **Deal prioritization is invisible.** Salesforce's default views don't surface deals sorted by value. Sellers waste time navigating instead of focusing on their highest-value opportunities.
-2. **Task creation is tedious.** Salesforce's multi-field task form discourages sellers from logging action items. Tasks end up in notes, email, or memory — leading to dropped follow-ups on high-value deals.
+**Core bet:** Sellers will adopt a purpose-built task tracker over spreadsheets if it (a) imports their existing Salesforce CSV with one click and (b) surfaces a prioritized daily view they'd otherwise build manually.
 
-This tool ingests Salesforce CSV exports, displays a value-sorted deal dashboard, and provides lightweight task management (manual CRUD in v1, natural language parsing in v2) so sellers spend less time on admin and more time closing deals.
-**What this tool is NOT:** a Salesforce replacement, a real-time CRM sync, or a multi-tenant SaaS platform. It is a single-team internal tool deployed on Replit.
+**What this is NOT:** This is not a Salesforce replacement, a CRM, or a multi-tenant SaaS product. It is a single-team internal tool with no authentication, no real-time Salesforce sync, and no mobile requirement.
 
 ---
 
 ## 2. Success Metrics
 
-| Metric | Target (30 days post-launch) | Measurement |
-|--------|------------------------------|-------------|
-| Weekly active sellers | 3 of 4 sellers use the tool at least once per week | Access log table (see schema below) |
-| Tasks created per seller per week | ≥ 3 tasks per active seller | Database query |
-| CSV re-imports per seller per month | ≥ 2 (indicates ongoing use, not one-time curiosity) | Import log table |
-| Task completion rate | ≥ 40% of created tasks marked completed within 14 days | Database query |
-| **Kill criterion** | If fewer than 2 sellers use the tool weekly after 30 days, stop investing | — |
+| Metric | Target | Measurement |
+|--------|--------|-------------|
+| Weekly active sellers | 3 of 4 sellers use the tool at least once per week within 4 weeks of launch | `page_views` table with seller_id + timestamp |
+| Task creation rate | ≥10 tasks created per seller per week after week 2 | COUNT on tasks table grouped by seller per week |
+| Import success rate | ≥95% of CSV uploads complete without error | Log import attempts and outcomes |
+| Time to first task | <5 minutes from CSV upload to first task created | Timestamp delta between import and first task creation |
+| Abandonment signal | If <2 sellers use the tool weekly after 4 weeks, stop investing | Weekly query on page_views |
 
-**Access log schema (REC-019, REC-010 metric integrity):** The application logs one row per page navigation to an `access_log` table: `{ id TEXT PK, seller_id TEXT, path TEXT, timestamp TEXT DEFAULT datetime('now') }`. **Logging scope:** Only seller-scoped pages (paths matching `/sellers/[id]/*`) are logged — non-seller pages (e.g., `/sellers` picker, `/`) are excluded. The `seller_id` is extracted from the URL path, not from a session. Rows with null `seller_id` are never written. Retention: 90 days, pruned on startup. KPI query: `SELECT DISTINCT seller_id FROM access_log WHERE timestamp > datetime('now', '-7 days') AND seller_id IS NOT NULL`. The `IS NOT NULL` guard is defense-in-depth — the logging scope ensures no null rows, but the query is safe regardless.
-
-<!-- REVIEW: ANNOTATION-001 [COMPLETENESS] Resolved — access_log table defined above with schema, retention, and query path. -->
+**Measurement method:** All metrics are measured via manual SQL queries run against the SQLite database file (`./data/sales-tasks.db`) by the product owner. No built-in dashboard or scheduled reporting in v1. Sample queries should be documented in a `docs/metrics-queries.sql` file during implementation.
 
 ---
 
 ## 3. User Stories
 
-### US-1: Import Salesforce data
-**As a** seller, **I want to** upload a CSV export from Salesforce **so that** my accounts, opportunities, and pipeline data appear in the tool without manual data entry.
+### US-1: Import Salesforce Data
+**As a** seller, **I want to** upload my Salesforce CSV export **so that** my accounts and opportunities are loaded into the tool without manual data entry.
 
-**Acceptance criteria:**
-- I can drag-and-drop or file-pick a CSV file
-- The system shows me detected column mappings before importing
-- I see a preview of the first 5 parsed rows before confirming
-- After import, I see a summary: number of accounts, opportunities, and total deal value
-- If I re-import a CSV, existing records are updated (not duplicated) by match key (see REQ-004)
-- Rows with missing optional fields are imported with nulls. Rows missing required fields (opportunity name, seller) are skipped and reported in the import summary (see REQ-004 for required vs optional field rules).
+**Acceptance Criteria:**
+- I can upload a `.csv` file from the browser
+- The system skips metadata preamble rows and finds the header row automatically
+- After parsing, I see a summary (seller count, account count, opportunity count, total pipeline value) before confirming
+- On confirmation, records are persisted to the database
+- I am redirected to my "Today" dashboard after import
 
-### US-2: View deals sorted by value
-**As a** seller, **I want to** see my opportunities sorted by deal size (highest first) **so that** I focus on closing my biggest deals.
+### US-2: View Prioritized Deals
+**As a** seller, **I want to** see my highest-value deals and most urgent tasks on a single dashboard **so that** I know what to work on today.
 
-**Acceptance criteria:**
-- After selecting my seller profile, I see a "Today" dashboard with top deals by value, overdue tasks, and tasks due this week
-- I can drill down: Seller → Account → Opportunity → Tasks
-- Opportunities within an account are always sorted by deal_size descending
-- Deal size, stage, and close date are visible without clicking into the opportunity
+**Acceptance Criteria:**
+- On login/seller selection, I land on a "Today" dashboard
+- I see: overdue tasks (red), tasks due this week, unscheduled tasks (no due date), and top 5 deals by value
+- Opportunities are always sorted by deal size descending
+- Empty/null fields display as "—", not blank or broken
 
-### US-3: Create and manage tasks
-**As a** seller, **I want to** create, edit, complete, and delete tasks on an opportunity **so that** I track follow-up actions against my deals.
+### US-3: Create Tasks Against an Opportunity
+**As a** seller, **I want to** add tasks to a specific opportunity **so that** I can track what needs to happen to close the deal.
 
-**Acceptance criteria:**
-- I can add a task with title, owner, and due date from the opportunity page
+**Acceptance Criteria:**
+- From the opportunity detail page, I can add a task with title (required), owner, due date, and status
+- The task appears in the task list immediately after save
+- Missing optional fields are stored as null and displayed as "—"
+
+### US-4: Manage Existing Tasks
+**As a** seller, **I want to** edit, complete, and delete tasks **so that** my task list stays current.
+
+**Acceptance Criteria:**
 - I can edit any task field inline
-- I can mark a task complete; completed tasks are visually distinct but still visible
-- I can delete a task after a confirmation prompt
-- Changes persist immediately — no silent data loss
+- I can toggle a task to "completed" — it becomes visually distinct (strikethrough or muted) but remains visible
+- I can delete a task only after confirming via a dialog
+- All changes persist immediately (no silent data loss)
 
-### US-4: Export my data
-**As a** seller, **I want to** export my tasks and opportunities as a CSV **so that** I can share status with my manager or work offline.
+### US-5: Switch Between Sellers
+**As a** user, **I want to** switch between seller profiles **so that** I can view any seller's pipeline and tasks.
 
-**Acceptance criteria:**
-- I can export all tasks for my seller profile as CSV
-- I can export all accounts and opportunities for my seller profile as CSV
-- The export file downloads directly in my browser
+**Acceptance Criteria:**
+- A persistent nav-bar dropdown lists all sellers
+- Selecting a seller reloads the dashboard for that seller
+- The selected seller persists across page navigations within the session
+
+### US-6: Export Data
+**As a** seller, **I want to** export my tasks and opportunities as CSV **so that** I can share them or use them offline.
+
+**Acceptance Criteria:**
+- I can export all tasks for the selected seller as a `.csv` file
+- I can export all accounts and opportunities for the selected seller as a `.csv` file
+- The file downloads in the browser
 - Export includes: account name, opportunity name, deal size, stage, task title, owner, due date, status
-
-### US-5: Switch between seller profiles
-**As a** user, **I want to** switch between seller views **so that** I can see any seller's pipeline (no authentication in v1).
-
-**Acceptance criteria:**
-- A seller selector is always accessible in the navigation
-- Selecting a seller immediately shows that seller's dashboard
-- The 4 known sellers are pre-seeded; new sellers are auto-created from CSV imports
 
 ---
 
 ## 4. Functional Requirements
 
-### REQ-001: Seller Seeding and Auto-Creation
-**What:** The system pre-seeds 4 sellers (Arnold Britto, Shwetha Vincy, Gautam Kotwal, Prerana) on first run. New sellers are auto-created when a CSV contains an unrecognized Opportunity Owner name.
-**Inputs:** None (seeding); CSV `Opportunity Owner` column value (auto-creation).
-**Outputs:** Seller record with `id` (auto-generated UUID), `name`, `email` (null if unknown).
-**Acceptance criteria:**
-- On fresh database initialization, 4 seller records exist
-- Case-insensitive name matching prevents duplicate sellers ("arnold britto" matches "Arnold Britto")
-- Auto-created sellers have null email
-**Edge cases:**
-- CSV row with empty Opportunity Owner: the import wizard (REQ-003 Step 2) prompts the user to select a default seller for all rows with missing owners. This selection is **required** — the "Confirm Import" button is disabled until a default seller is chosen or all rows have non-empty owners. If the user cancels the import wizard, no data is imported.
-- Seller name with extra whitespace: trim before matching
-- Two CSV rows with slightly different names for the same person (e.g., "Arnold B." vs "Arnold Britto"): treated as separate sellers; manual merge is out of scope for v1
-<!-- DEC: TC-004 raised Unicode normalization (composed vs decomposed accents, smart apostrophes). For v1 with 4 known English-name sellers, we apply trim + case-insensitive only. Full Unicode NFC normalization is deferred to v2 — the risk is low for this user base and the implementation cost is disproportionate. -->
+### REQ-001: Seller Auto-Creation from CSV (No Seed Data)
+**What:** The app starts with zero sellers and zero data. Sellers are created automatically during CSV import when the "Opportunity Owner" column is parsed (see REQ-004). There is no hardcoded seed data.
+**Inputs:** None on first startup; seller names come from CSV imports.
+**Outputs:** Empty `sellers` table on first run; populated after first CSV import.
+**First-Run UX:** When no sellers exist in the database, the app shows a full-page empty state with an "Import CSV" call-to-action (a plus icon + "Add data" label that opens a file picker). After successful import, redirect to the first seller's dashboard (alphabetically).
+**Acceptance Criteria:**
+- `CREATE TABLE IF NOT EXISTS` with schema version marker
+- On first run, sellers table is empty
+- Sellers are created only via CSV import (REQ-004 auto-detection)
+- The import CTA is always accessible from the nav bar (for re-imports)
+**Edge Cases:**
+- Database file is deleted: full re-creation on next startup (empty)
+- App opened with no sellers: show import empty state, not an empty dashboard
 
 ### REQ-002: CSV File Upload
-**What:** The system accepts CSV file uploads via drag-and-drop or file picker on the import page. Only `.csv` files are accepted.
-**Inputs:** A `.csv` file (UTF-8 encoded, up to 10MB).
-**Outputs:** Parsed data passed to the import wizard (REQ-003).
-**Acceptance criteria:**
-- File picker accepts only `.csv` extension
-- Files > 10MB are rejected with an error message before parsing. **Server-side enforcement:** the server rejects request bodies exceeding 10MB with HTTP 413 and error code `VALIDATION_ERROR`.
-<!-- REVIEW: ANNOTATION-002 resolved — server-side size check specified. -->
-- Non-UTF-8 files are handled gracefully (best-effort parsing, warn on encoding issues)
-- Malformed CSVs (unclosed quotes, embedded null bytes, extreme column count drift) are caught by Papa Parse's error handling. If Papa Parse returns errors, the wizard halts at Step 1 and displays: "This file could not be parsed. Please check the CSV format and try again." with the first 3 parser errors listed. No partial data is passed forward.
-**Edge cases:**
-- Empty file: show error "The uploaded file is empty"
-- File with only headers and no data rows: show error "No data rows found"
-- File with Windows line endings (CRLF): parsed correctly
+**What:** Accept a `.csv` file upload via a browser form. Validate file type, size, and encoding before processing.
+**Inputs:** Multipart form upload; file must be `.csv`, max 10MB.
+**File validation:** Check file extension (must end in `.csv`, case-insensitive). Do not rely on MIME type (browsers inconsistently report `text/csv` vs `application/vnd.ms-excel`). Do not content-sniff.
+**Encoding validation:** Attempt to decode the file as UTF-8. If decoding fails (invalid byte sequences), return error `{"error": "unsupported_encoding", "message": "File must be UTF-8 encoded. Please re-export your CSV as UTF-8."}`. Strip BOM marker if present.
+**Outputs:** Parsed data passed to the import pipeline (REQ-003).
+**API (Preview):** `POST /api/import/preview` — `Content-Type: multipart/form-data`. Enforce body size limit during multipart parsing by terminating reads at 10MB (see REQ-019 for detail on how size enforcement integrates with multipart parsing). Response: `Content-Type: application/json`. Returns parsed preview and a server-generated `import_token` (UUID). Parsed data is held in a **staging table** (`import_staging`) keyed by `import_token` with a `created_at` timestamp. Cleanup: the confirm endpoint deletes staging rows for the token after commit; a startup job deletes all staging rows older than 10 minutes.
+**API (Confirm):** `POST /api/import/confirm` — `Content-Type: application/json`, body: `{"import_token": "<uuid>"}`. The token is single-use: on successful confirm, staging rows are deleted and the token cannot be reused. Concurrent confirm requests for the same token are serialized by `BEGIN IMMEDIATE`; exactly one succeeds, the other returns the expired/invalid error. TTL boundary: tokens are valid while `created_at` is strictly less than 10 minutes ago (exclusive of the boundary). Commits staged data to permanent tables. Returns `{"accounts": N, "opportunities": N, "sellers": N, "total_pipeline_value": N}`. If token is expired, invalid, or already used: `{"error": "invalid_token", "message": "Import session expired or already confirmed. Please re-upload the CSV."}` with HTTP 400.
+**Acceptance Criteria:**
+- Reject non-CSV files with error `{"error": "invalid_file_type", "message": "Only .csv files are accepted"}`
+- Reject files >10MB with error `{"error": "file_too_large", "message": "File must be under 10MB"}`
+- On success, return `{"accounts": N, "opportunities": N, "sellers": N, "total_pipeline_value": N}`
+**Edge Cases:**
+- Empty CSV file: return error `{"error": "empty_file", "message": "The uploaded file contains no data"}`
+- CSV with only metadata rows and no data: return error `{"error": "no_data_rows", "message": "No data rows found after header detection"}`
+- File with BOM marker: strip BOM before parsing
+- Binary/garbled file with `.csv` extension: caught by encoding validation (above)
 
-### REQ-003: Dynamic CSV Parsing with Import Wizard
-**What:** A 4-step guided import wizard: (1) drop file, (2) show detected column mappings, (3) preview first 5 rows, (4) confirm and import. The parser uses exact header matching against known Salesforce column names. Unrecognized headers are stored as opportunity metadata (see "Unknown columns" below). Fuzzy matching is deferred to Week 2.
-**Outputs:** Structured records ready for database upsert; a mapping log of every column mapping decision (including unrecognized columns mapped to metadata).
-
-**Wizard client-server boundary (REC-005):** Steps 1–3 are client-side only (file reading, mapping display, preview rendering). Step 4 sends the full payload to the server via a single server action. No server calls during Steps 1–3.
-
-<!-- DEC: ENG-001 raised that threshold of 2 matches is too low for header detection (generic words like "Type", "Age" cause false positives). Raised to 3, with at least 1 from the strong subset. UX-001 raised concern about fuzzy matching deferral — manual mapping fallback (below) addresses first-import UX. Fuzzy matching remains week 2. -->
-**Header detection:** Scan rows top-to-bottom until finding a row where at least **3** cell values exactly match (case-insensitive) entries from the known keywords list below, **and at least 1 match is from the strong subset** (`Account Name`, `Opportunity Name`, `Opportunity Owner`, `Amount`, `Close Date`). All rows above the detected header are metadata preamble — skip them.
-
-**Known column mappings (exact match, case-insensitive):**
-
-| CSV Header(s) | Maps to |
+### REQ-003: CSV Header Detection and Column Mapping
+**What:** Scan rows from top to find the header row containing known keywords. Map columns to entity fields using a hardcoded mapping table. Skip metadata preamble rows.
+**Inputs:** Parsed CSV rows (via Papa Parse).
+**Outputs:** Array of typed opportunity/account objects ready for persistence.
+**Column Mapping Table (frozen to `sample-data.csv` format — only add aliases when a real second CSV format appears):**
+<!-- DEC: froze alias list to sample-data.csv actuals per ENG-009, removing speculative aliases. Add aliases only when a real CSV requires them, not preemptively. -->
+| CSV Column Pattern | Maps To |
 |---|---|
-| `Account Name` | account.name |
-| `Opportunity Name` | opportunity.name |
-| `Total Opportunity Amount (converted)`, `TCV`, `Total Contract Value`, `Deal Size`, `Amount` | opportunity.deal_size |
-| `Opportunity Owner`, `Owner`, `Rep` | opportunity owner → seller.name |
-| `Stage`, `Deal Stage` | opportunity.stage |
-| `Close Date`, `Expected Close Date` | opportunity.close_date |
-| `Probability (%)`, `Probability`, `Win Rate` | opportunity.probability |
-| `Next Step` | opportunity.next_step |
-| `Lead Source` | opportunity.lead_source |
-| `Type` | opportunity.type |
-| `Age (Days)`, `Age` | opportunity.age |
-| `Created Date` | opportunity.created_date |
-| `Renewal`, `Is Renewal` | opportunity.renewal |
-| `Fiscal Period` | opportunity.fiscal_period |
-| `Opportunity ID`, `SF Opportunity ID`, `Salesforce ID` | opportunity.sf_opportunity_id |
+| "Account Name" | `account.name` |
+| "Opportunity Name" | `opportunity.name` |
+| "Total Opportunity Amount", "Amount" | `opportunity.deal_size` |
+| "Opportunity Owner" | seller lookup (match by name) |
+| "Stage" | `opportunity.stage` |
+| "Close Date" | `opportunity.close_date` |
+| "Probability" | `opportunity.probability` |
+| "Next Step" | `opportunity.next_step` |
+| "Lead Source" | `opportunity.lead_source` |
+| "Type" | `opportunity.type` |
+| "Age" | `opportunity.age` |
+| "Created Date" | `opportunity.created_date` |
+| "Renewal" | `opportunity.renewal` |
+| "Fiscal Period" | `opportunity.fiscal_period` |
+**Acceptance Criteria:**
+- Header row found by scanning for a row containing ≥3 known keywords (case-insensitive)
+- Scan from row 0 downward; use the **first** row that meets the ≥3 keyword threshold. Do not continue scanning after the first match.
+- **Header validation:** After detecting the header row, verify that ≥1 data row below it has parseable values for at least one known numeric or date column. If all data rows below the detected header are empty or unparseable, return error `{"error": "invalid_header_alignment", "message": "Detected header row does not align with data. Check that the CSV is not corrupted."}`.
+- All rows above the detected header row are discarded
+- Column matching is case-insensitive
+- Unrecognized columns stored in `opportunity.metadata` as JSON key-value pairs, capped at 20 keys and 4KB total. Excess keys are silently dropped.
+- Entirely empty columns are skipped
+**Value Parsing Rules:**
+- Currency fields: strip `$`, `USD`, `EUR`, `£`, commas → parse as float. **Anomaly warning:** If any parsed deal_size is ≤$100 while the median is >$10,000, include a warning in the preview response: `"warnings": ["N deal sizes appear anomalously small — verify currency format"]`.
+- **Numeric format assumption:** US English only — period (`.`) as decimal separator, comma (`,`) as thousands separator. European formats (e.g., `1.234,56`) are not supported and will parse incorrectly. Negative values: leading minus sign (`-100`) is supported; parenthetical notation (`(100)`) is not.
+- Percentage fields: strip `%` suffix → divide by 100 → store as 0-1 float
+- Date fields: parse flexibly (M/D/YYYY, YYYY-MM-DD, MM/DD/YYYY, D-Mon-YY). **Two-digit year pivot:** 00-49 → 2000-2049; 50-99 → 1950-1999.
+- **Date locale assumption:** All dates are US English format (month before day in ambiguous M/D patterns). All parsed dates are stored as date-only strings (YYYY-MM-DD) with no timezone component. "Today" comparisons (REQ-008) use the server's local date.
+- Boolean fields ("Renewal"): "Yes"/"True"/"1" → true; everything else → false
+**Edge Cases:**
+- No header row found (no row with ≥3 known keywords): return error `{"error": "no_header_found", "message": "Could not detect a header row in the CSV"}`
+- Currency value is non-numeric after stripping: store as null
+- Date value is unparseable: store as null
+- Duplicate header names: append a numeric suffix to the duplicate (e.g., "Amount", "Amount_2"). Only the first occurrence is used for known-column mapping; duplicates are stored in metadata.
+- Empty header names: skip the column entirely (do not store in metadata)
+- Conflicting metadata keys (after normalization): last column value wins
 
-**Value parsing rules:**
-- Currency: strip `$`, `USD`, `EUR`, `£`, `€` prefixes and commas. Result is a number.
-- Percentage: strip `%` suffix, divide by 100. Result is a number 0–1. Values outside 0–1 after conversion (e.g., `-5%` → -0.05, `150%` → 1.5) are **stored as-is** with no clamping — Salesforce allows >100% probability in some configurations.
-- Dates: US locale assumed — ambiguous dates (e.g., `1/2/2026`) are parsed as **month/day/year**. Supported formats: `M/D/YYYY`, `MM/DD/YYYY`, `YYYY-MM-DD`, `D-Mon-YYYY`. Store as ISO 8601 (`YYYY-MM-DD`). **Unparseable dates** (e.g., `02/30/2026`, `2026-13-01`, freeform text): store as **null**, log a row-level warning in the import summary. Do not skip the row.
-- Boolean: `Yes`/`True`/`1` → true; `No`/`False`/`0`/empty → false.
-- **Numeric boundaries (REC-020):** `deal_size` values exceeding ±1e15 are stored as null with a row-level warning (prevents IEEE 754 precision loss). `age` values < 0 are stored as-is (Salesforce can report negative age for future-dated records). Non-numeric values in numeric fields (e.g., "TBD", "—") are stored as null.
+### REQ-004: Seller Auto-Detection from CSV
+**What:** For each CSV row, match the "Opportunity Owner" value to a seller record (case-insensitive name match). Create new sellers automatically for unrecognized names.
+**Inputs:** Opportunity Owner column value from each CSV row.
+**Outputs:** `seller_id` foreign key on each opportunity's account.
+**Acceptance Criteria:**
+- Match is case-insensitive and trimmed of whitespace
+- If no matching seller exists, create one with the owner name and no email
+<!-- DEC: chose error-on-missing-owner-column over per-row-assignment-UI because the per-row UI is unspecified (ENG-005), unusable at 107 rows (UX-001), and has no API contract (TC-007). Data integrity > convenience. -->
+- If CSV lacks an Opportunity Owner column entirely, return error during preview: `{"error": "missing_owner_column", "message": "CSV must contain an 'Opportunity Owner' column. Re-export from Salesforce with this field included."}`
+**Edge Cases:**
+- Owner field is empty for a specific row: associate with a seller named "Unassigned"
+- Owner name has extra whitespace ("Arnold  Britto"): normalize to single spaces before matching
 
-**Unknown columns:** stored in `opportunity.metadata` as JSON key-value pairs. In the wizard UI, unrecognized columns are labeled **"→ saved as additional info"** (not "→ metadata"). **Metadata limits (REC-014):** Max 50 metadata keys per opportunity. Max 1000 characters per metadata value. Keys and values exceeding limits are truncated with a row-level warning.
-**Empty columns:** columns that are entirely empty across all data rows are skipped.
+### REQ-005: Import Transaction Safety and Upsert Policy
+**What:** Wrap the entire CSV import (all inserts/updates across sellers, accounts, opportunities) in a single SQLite transaction using `BEGIN IMMEDIATE`.
+**Inputs:** Parsed and mapped data from REQ-003.
+**Outputs:** Persisted records or full rollback on error.
+**Upsert matching:** Account names and opportunity names are normalized before matching: trim whitespace, collapse multiple spaces to one, case-insensitive comparison (use `COLLATE NOCASE` or lower() in SQL).
+**Upsert field policy:** On duplicate match, **overwrite all CSV-sourced fields** with incoming values (including null — if the new CSV has an empty field, it overwrites the old value). `opportunity.metadata` is fully replaced (not merged). **Tasks attached to an updated opportunity are preserved unchanged.** The `updated_at` timestamp is set on upsert.
+**Re-import behavior:** Upsert updates existing records by name match. Opportunities present in the database but absent from the new CSV are **not deleted** — they remain as-is. This means stale opportunities accumulate; a future version may add a "clean import" option.
+**Acceptance Criteria:**
+- All-or-nothing: if any row fails, no records are created
+- On `SQLITE_BUSY`: retry once after 100ms, then fail with error `{"error": "database_busy", "message": "Database is busy. Please try again."}`
+- Duplicate accounts (same normalized name + same seller): update existing record
+- Duplicate opportunities (same normalized name + same account): update existing record, preserve attached tasks
+**Edge Cases:**
+- Two sellers upload simultaneously: `BEGIN IMMEDIATE` serializes writes; one waits, one proceeds
+- Import of 0 valid data rows after parsing: return error `{"error": "no_valid_rows", "message": "No valid data rows could be parsed from the CSV"}`
 
-**Acceptance criteria:**
-- Step 2 of the wizard shows each detected mapping (CSV header → field). Unrecognized columns are listed as "→ saved as additional info" with no fuzzy suggestion in v1.
-- Step 2 also shows a default-seller dropdown if any rows have empty Opportunity Owner (see REQ-001 edge case). "Confirm Import" is disabled until resolved.
-- Step 3 shows a table preview of 5 parsed rows with the mapped field names as headers
-- User must click "Confirm Import" to persist data
-- Every column mapping decision is logged to the `import_log` table
-**Edge cases:**
-- CSV with no recognizable header row (fewer than 3 known keywords matched, or no strong keyword): the wizard halts at Step 2 and displays all column names, prompting the user to manually map them to known fields via dropdowns.
-- Duplicate column headers in CSV: use the first occurrence, ignore subsequent duplicates
-- deal_size field contains text like "TBD" or "—": store as null, do not crash
-- **Row/column limits (REC-014):** CSVs exceeding 5,000 data rows are rejected at Step 1 with error "CSV exceeds the 5,000-row limit. Please split the file and import in batches." CSVs exceeding 100 columns are rejected with error "CSV exceeds the 100-column limit."
-- **Mapping persistence (Week 2):** Deferred to Week 2 alongside fuzzy matching. In v1, manual mappings are logged to `import_log.column_mappings` for audit but are not re-suggested on subsequent imports.
-<!-- DEC: ENG-005 flagged mapping persistence as hidden scope creep. Deferred to week 2. Logged mappings are retained for future use. -->
-
-### REQ-004: Account and Opportunity Upsert
-**What:** On import confirmation, create or update Account and Opportunity records. Deduplication uses `sf_opportunity_id` when present; falls back to name match (case-insensitive, trimmed) when absent.
-**Inputs:** Parsed and validated rows from REQ-003.
-**Outputs:** Created/updated records in `accounts` and `opportunities` tables. Import summary object: `{ accountsCreated, accountsUpdated, opportunitiesCreated, opportunitiesUpdated, totalDealValue, errors[], warnings[], dedupMethod }`.
-
-<!-- DEC: ENG-002, UX-002, and TC-013 all flagged the name-based dedup as data corruption risk. Added sf_opportunity_id as preferred dedup key (nullable). Name-match remains as fallback for CSVs without a Salesforce ID column. This resolves Q5 without requiring a pre-ship Salesforce admin confirmation. -->
-**Dedup key precedence:** (1) If `sf_opportunity_id` is non-null on both the incoming row and an existing record, match by `sf_opportunity_id`. (2) Otherwise, match by `(name, account_id)` case-insensitive, with normalization: trim whitespace, collapse internal whitespace to single space, case-fold. When falling back to name match, the import summary includes a warning: "Import used name-based matching. For more reliable dedup, include a Salesforce Opportunity ID column in your CSV."
-
-**Account resolution (REC-013):** Accounts are resolved **before** opportunity dedup. Account matching uses `(name, seller_id)` with the same normalization (trim, collapse whitespace, case-fold). All accounts are fully resolved and committed within the transaction before opportunity dedup begins, ensuring `account_id` references are stable.
-
-**Re-import merge semantics (REC-001):** When updating an existing record during re-import, only fields **present in the incoming CSV** are updated. If a CSV column is absent (not mapped), existing non-null database values for that field are **preserved** (patch semantics). A CSV column that is present but has an empty cell value sets the field to null (explicit clear). This prevents a sparse re-import from silently wiping data populated by a previous richer CSV.
-
-**Required fields:** A row must have a non-empty `opportunity name`, a resolved seller (via `Opportunity Owner` column or user-selected default per REQ-001), and a non-empty `account name`. All other fields are nullable — missing values are stored as null. Rows failing required-field validation are skipped and added to `errors[]`.
-<!-- DEC: TC-001 identified that account name was not listed as required despite schema NOT NULL constraint. Added as required field. Rows with empty account name are skipped with error. -->
-
-**Import operation order:** Within the transaction: (1) upsert sellers, (2) upsert accounts, (3) upsert opportunities, (4) delete orphaned accounts (zero remaining opportunities).
-
-**Import failure phases (REC-012):** The import proceeds through three phases with distinct failure modes:
-1. **Parse phase** (client-side): Papa Parse errors → hard fail, wizard halts (REQ-002).
-2. **Validation phase** (server, pre-transaction): Row-level required-field and type checks. Invalid rows are collected into `errors[]` and excluded. If ALL rows are invalid, return error response — no transaction opened.
-3. **DB phase** (server, inside transaction): Upserts execute. Row-level warnings (e.g., name-based dedup fallback, truncated metadata) are collected into `warnings[]`. A hard DB error (constraint violation, disk full, lock timeout) → **entire transaction rolls back**, import reports the error. No partial commits.
-
-**Import idempotency (REC-003):** The `idempotencyKey` in the import confirm request is a client-generated UUID. The server stores it in the `import_log.idempotency_key` column (see Appendix A). Before processing an import, the server checks for an existing `import_log` row with the same `idempotency_key`. If found: return the existing row's summary (replay semantics) — do not re-execute the import. Dedup window: **24 hours** from `imported_at` (after which the key is ignored on lookup). Keys are not actively evicted — the `imported_at` comparison handles expiry. On server restart, all persisted keys remain valid within their 24-hour window. This prevents accidental double-imports from client retries or network timeouts.
-
-**Import timeout (REC-011):** Server-side import operations have a **60-second timeout**. If exceeded, the transaction is rolled back and the response returns error code `IMPORT_FAILED` with message "Import timed out. Try importing fewer rows." The client does not auto-retry.
-
-**Acceptance criteria:**
-- Import runs inside a single SQLite transaction. Valid rows are committed together; invalid rows (missing required fields) are excluded from the transaction and reported in `errors[]`. If ALL rows are invalid, the transaction is rolled back and no records are created. If a hard DB error occurs mid-transaction (e.g., unexpected constraint violation), the **entire transaction rolls back** and the import summary reports the error. No partial commits.
-- Existing accounts matched by `(name, seller_id)` are updated, not duplicated
-- Existing opportunities matched by dedup key (see precedence above) are updated, not duplicated
-- Import summary is displayed after completion
-- Accounts with zero remaining opportunities after the import transaction are deleted (per NFR-007)
-- **Concurrent import guard (REC-002, REC-001 atomicity fix):** Only one import per seller may run at a time. The lock is **database-based** and **atomically enforced** via a unique partial index: `CREATE UNIQUE INDEX idx_import_log_active ON import_log(seller_id) WHERE status = 'in_progress';`. To acquire the lock, the server inserts a new `import_log` row with `status = 'in_progress'` inside a transaction. If the INSERT violates the unique partial index (another `in_progress` row exists for that seller), the transaction catches the constraint error and checks the existing row's `imported_at`: if < 5 minutes old, reject with error "An import is already in progress for this seller. Please wait for it to complete." (error code `IMPORT_IN_PROGRESS`); if ≥ 5 minutes old (stale lock from crash/restart), update the stale row to `status = 'failed'` and retry the insert. On import completion, update the row to `status = 'completed'` or `'failed'`. This eliminates the check-then-insert race condition — the unique partial index makes the lock atomic at the database level.
-- **Re-import behavior for missing opportunities:** Opportunities that exist in the database but are absent from a re-imported CSV are **retained** (not deleted). The tool is additive — it never removes data that was previously imported. A "last imported" timestamp is shown per seller on the dashboard (see REQ-006).
-**Edge cases:**
-- Two CSV rows with the same opportunity name under the same account (and no sf_opportunity_id): second row overwrites the first
-- Opportunity name is empty: skip the row, add to errors array
-- Account name is empty: skip the row, add to errors array with reason "Missing account name"
-- CSV contains 1000+ rows: process completes within the 60-second timeout (SQLite batch insert)
-- **Dependency failure (REC-010):** If SQLite returns a disk-full or file-lock error during import, the transaction rolls back and the response returns `IMPORT_FAILED` with message "Database error during import. Please try again or contact support." The error is logged server-side with the full SQLite error code.
-
-### REQ-005: Import Summary Display
-**What:** After successful import, show a summary screen with counts and total pipeline value.
-**Inputs:** Import summary object from REQ-004.
-**Outputs:** UI display showing: accounts created/updated count, opportunities created/updated count, total deal value (formatted as currency), number of skipped/error rows (if any), row-level warnings (if any), dedup method used (ID-based or name-based).
-**Acceptance criteria:**
-- Summary is displayed immediately after import completes
-- Total deal value is formatted with currency symbol and thousands separators (e.g., "$47,234,500")
-- Error rows are listed with row number and reason
-- Warning rows are listed separately from errors (warnings = imported with caveats, errors = skipped)
-- If name-based dedup was used, a warning banner is shown (see REQ-004)
-**Edge cases:**
-- All rows fail validation: show error summary, no success counts
-- Zero deal value across all opportunities: display "$0" (not blank)
-
-### REQ-006: "Today" Dashboard
-**What:** The landing page after selecting a seller. Shows three sections: (1) overdue tasks, (2) tasks due this week, (3) top 10 opportunities by deal size with a "View All Opportunities" link.
-**Inputs:** Seller ID.
-**Outputs:** Rendered dashboard with three sections plus a "Last imported: [date]" indicator.
-
-**Timezone:** All date comparisons ("today", "this week") use the **server's system timezone** (expected: US Eastern on Replit). Week boundaries are Monday through Sunday. **Note for developers:** `created_at`/`updated_at` default to UTC via `datetime('now')`. Dashboard date comparisons must convert to server-local time. `due_date` is a **calendar date** (bare `YYYY-MM-DD`, no timezone) — it is always interpreted as a local date, never converted from UTC. DST transitions (EST↔EDT) shift boundaries by 1 hour — use a timezone-aware library (e.g., `Intl.DateTimeFormat` or `luxon`) for boundary computation, not manual offset math.
-<!-- REVIEW: ANNOTATION-007 resolved — due_date explicitly defined as calendar date with no timezone conversion. -->
-<!-- DEC: UX-003 raised that hardcoding Eastern is wrong if sellers are in other timezones. ENG-006 raised DST fragility. Resolution: use server timezone (Eastern on Replit) and add A7 assumption to verify seller locations. If sellers span timezones, follow-up: add per-seller timezone config. -->
-
-**Acceptance criteria:**
-- Overdue tasks: tasks with `due_date < today` and `status != completed`, sorted by due date ascending (most overdue first)
-- Due this week: tasks with `due_date` between today and end of current week (Sunday), sorted by due date ascending
-- Top deals: 10 opportunities with highest `deal_size`, showing name, account name, deal size, stage, close date. A **"View All Opportunities"** link navigates to the full account list (REQ-008).
-- "Last imported: [date]" shown below the seller name — displays the most recent `imported_at` from `import_log` for that seller, or "No imports yet" if none.
-- Each task row links to its parent opportunity
-- Each opportunity row links to the opportunity detail page
-**Edge cases:**
-- Seller has no tasks or opportunities: show empty state message per section
-- Task with null due_date: excluded from overdue and due-this-week, but visible on the opportunity page
+### REQ-006: Import Summary Display
+**What:** After CSV parsing (before commit to permanent tables), display a summary table for user confirmation.
+**Inputs:** Parsed data from REQ-003.
+**Outputs:** UI showing: number of sellers detected, number of accounts, number of opportunities (with count of new vs. existing), total pipeline value (formatted as currency), and any warnings from parsing. A "Confirm Import" button and a "Cancel" button. A visible countdown or "expires in ~N minutes" indicator showing remaining time on the import token.
+<!-- DEC: simplified update-count to "new vs existing" counts (name-match-found) per ENG-010, rather than field-level diffing. Spec compliance > precision. -->
+**Staging clarification:** The preview step writes parsed data to the `import_staging` temporary table (as defined in REQ-002) for token-based retrieval. This is not a commit to the permanent `accounts`/`opportunities`/`sellers` tables. "Before commit" throughout this requirement refers to the permanent tables. The staging table is an implementation mechanism for the two-request preview/confirm flow and does not constitute confirmed data persistence.
+**Acceptance Criteria:**
+- Summary is shown before data is committed to permanent tables (`accounts`, `opportunities`, `sellers`)
+- "New" count = records with no name match in database; "Existing" count = records that will be updated
+- Import is a two-request flow: (1) `POST /api/import/preview` parses and stages data in `import_staging`, returns summary + `import_token`; (2) user reviews summary; (3) `POST /api/import/confirm` with `import_token` moves staged data to permanent tables. "Cancel" discards staged data (or lets TTL expire). See REQ-002 for API contracts.
+- User must click "Confirm Import" to persist data to permanent tables
+- "Cancel" discards all parsed data with no permanent table changes
+- Total pipeline value formatted with `$` and comma separators
+**Edge Cases:**
+- All deal sizes are null: display total pipeline value as "$0"
 
 ### REQ-007: Seller Selector Navigation
-**What:** A persistent navigation element allowing the user to switch between seller profiles.
-**Inputs:** User click/selection.
-**Outputs:** Dashboard reloads for the selected seller.
-**Acceptance criteria:**
-- Seller selector is visible on every page (e.g., in the top nav or sidebar)
-- Switching sellers navigates to that seller's "Today" dashboard
-- Current seller is visually indicated
-- **Initial load:** Navigating to `/` redirects to `/sellers`, which displays a seller picker grid. Direct navigation to `/sellers/[id]` with a non-existent ID returns a 404 page with "Seller not found" message and a link back to the seller picker.
-**Edge cases:**
-- Only one seller in the system: selector still appears but with one option
-- Seller with no data (Prerana): dashboard shows empty state, not an error
+**What:** Persistent navigation bar with a seller dropdown. Selecting a seller loads their dashboard.
+**Inputs:** User click on dropdown option.
+**Outputs:** Dashboard reloads for selected seller.
+**Acceptance Criteria:**
+- Dropdown lists all sellers from the database, alphabetically sorted
+- Selected seller persists in URL query param (`?seller=<id>`) for bookmarkability
+- Additionally, the last selected seller is stored in `localStorage` and used as the default when no `?seller=` param is present. If `localStorage` is empty, fall back to first seller alphabetically.
+- Seller selector is visible on all pages
+**Edge Cases:**
+- Invalid seller ID in URL: redirect to default seller (localStorage → first alphabetically)
+- No sellers in database: redirect to import page with "Add data" empty state (plus icon + file picker). Do not show an empty dropdown.
+- localStorage unavailable (private browsing): fall back to first alphabetically, no error
 
-### REQ-008: Account List View
-**What:** For a selected seller, display all accounts with a count of opportunities and total deal value per account.
+### REQ-008: "Today" Dashboard
+**What:** Default landing page per seller showing overdue tasks, upcoming tasks, unscheduled tasks, and top deals.
+**Inputs:** Selected seller ID.
+<!-- DEC: changed "single SQL query" to "≤3 queries" per ENG-001 — the three data sections have incompatible WHERE/ORDER/LIMIT clauses. -->
+**Outputs:** Four sections: (1) Overdue tasks (due_date < today, status ≠ completed), styled red. (2) Tasks due this week (due_date between today and end of week, status ≠ completed). (3) Unscheduled tasks (due_date IS NULL, status ≠ completed). (4) Top opportunities by deal_size descending — up to 5 (unique opportunities regardless of task count; fewer if the seller has fewer than 5 opportunities).
+**Time definitions:** "Today" = server's local date (Date constructor with no timezone offset). "This week" = Monday through Sunday (ISO 8601 week). "End of week" = the coming Sunday (or today if today is Sunday).
+**Acceptance Criteria:**
+- Page loads with ≤3 SQL queries
+- Overdue tasks show opportunity name, task title, owner, days overdue
+- "This week" tasks show opportunity name, task title, owner, due date
+- Unscheduled tasks show opportunity name, task title, owner, "No due date" label
+- Top deals show opportunity name, account name, deal size, stage. Tie-break: opportunity name ascending. Returns up to 5 unique opportunities (not duplicated by task joins); if the seller has fewer than 5 opportunities, all are shown.
+- Each item links to the opportunity detail page
+**Edge Cases:**
+- Seller has no tasks: show "No tasks yet — import a CSV and create tasks to see your daily priorities"
+- Seller has no opportunities: show "No opportunities found — import a CSV to get started"
+- Seller has 1–4 opportunities: the "Top deals" section displays all of them (fewer than 5 is expected and valid)
+- Task has no due_date: appears in "Unscheduled tasks" section (not excluded)
+
+### REQ-009: Opportunity List View
+**What:** List all opportunities for the selected seller, sorted by deal_size descending.
+**Inputs:** Selected seller ID.
+**Outputs:** Table with columns: Opportunity Name, Account Name, Deal Size, Stage, Close Date, Task Count.
+**Acceptance Criteria:**
+- Sorted by deal_size descending (highest value first) as default and only sort order
+- Tie-break for equal deal_size: opportunity name ascending (for stable pagination)
+- Deal size formatted as currency ($X,XXX)
+- Null deal sizes sort to bottom
+- Each row is clickable, navigating to the opportunity detail page
+- Account name displayed as a column (no hierarchy grouping)
+**Edge Cases:**
+- Opportunity with null deal_size: display as "—", sort to bottom
+- 100+ opportunities: paginate at 25 per page with numbered pagination controls (page 1, 2, 3…) and Previous/Next buttons. No infinite scroll.
+
+### REQ-010: Opportunity Detail Page
+**What:** Display opportunity metadata and its tasks.
+**Inputs:** Opportunity ID from URL.
+**Outputs:** Top section: opportunity name, account name, deal size, stage, close date, probability, next step, lead source, type. Bottom section: task list with CRUD controls and "Add Task" form.
+**Acceptance Criteria:**
+- All opportunity fields displayed; null fields shown as "—"
+- Metadata section is read-only (imported from CSV)
+- Task list sorted by: status (open first, then in_progress, then completed), then by due_date ascending (nulls last within each status group), then by created_at ascending as final tie-break
+**Edge Cases:**
+- Invalid opportunity ID: show 404 page
+- Opportunity with 0 tasks: show empty state with "Add your first task" prompt
+
+**Server Action Error Handling (applies to REQ-011 through REQ-014):** All task mutation server actions return `{success: true, task: {...}}` on success or `{success: false, error: "<code>", message: "<description>"}` on failure. On failure, the UI displays an inline toast notification with the error message. No automatic retry — the user may retry manually. Failed mutations must not alter database state (each mutation is a single SQL statement within a transaction). If the target task no longer exists (deleted by another user), return `{success: false, error: "not_found", message: "This task has been deleted."}` — applies to edit, toggle, and delete actions.
+
+### REQ-011: Task Creation (Manual)
+**What:** Form to create a task attached to an opportunity. Fields: title (required, text input), owner (optional, text input), due_date (optional, date picker), status (dropdown: "open" | "in_progress" | "completed", default "open").
+<!-- DEC: kept in_progress in the status enum per ENG-008; it is settable via the creation dropdown and inline edit (REQ-012). The toggle (REQ-013) only switches between open/completed. -->
+**Inputs:** Form data; `opportunity_id` from URL context.
+**Outputs:** New task record in database; task appears in list.
+**API:** Server Action (Next.js form action). Validates via Zod schema: `{ title: string (1-500 chars, required), owner: string|null (0-200 chars), due_date: string|null (ISO date), status: "open"|"in_progress"|"completed" }`.
+**Acceptance Criteria:**
+- Title is required; form shows inline validation error if empty
+- `created_at` and `updated_at` set to current UTC timestamp
+- After save, task list refreshes via `revalidatePath`
+- Submit button is disabled while the server action is in-flight (prevents duplicate creation from double-click)
+**Edge Cases:**
+- Title with only whitespace: reject with validation error
+- Due date in the past: allow (user may be logging overdue tasks)
+- Extremely long title (>500 chars): reject with validation error "Title must be 500 characters or fewer" (consistent with Zod schema)
+
+### REQ-012: Task Inline Editing
+**What:** Users can click on any task field to edit it inline. Editing saves on blur or Enter key **only if the value has changed** (dirty check).
+**Inputs:** Updated field value; task ID.
+**Outputs:** Updated task record in database.
+**API:** Server Action. Validates using a partial Zod schema: each field is validated individually with the same rules as creation (e.g., title: 1-500 chars, status: enum), but only the submitted field is required — all other fields are omitted from the payload. The server reads the existing record and merges the single updated field.
+**Acceptance Criteria:**
+- Clicking a task field transforms it into an input/select
+- Pressing Enter or clicking away saves the change **only if the value differs from the original** (no save on blur without change)
+- Pressing Escape reverts to the previous value
+- `updated_at` timestamp is updated on every edit
+**Edge Cases:**
+- Concurrent edit by another user (same task): last write wins (acceptable for 4 users)
+- Network error during save: show inline error message, revert field to last known server value
+- Click into field and blur without editing: no save, no network request
+
+### REQ-013: Task Completion Toggle
+**What:** Checkbox or toggle on each task to mark it as completed (status → "completed") or re-open it (status → "open").
+**Inputs:** Task ID, new status.
+**Outputs:** Updated status in database; visual change in UI.
+**Acceptance Criteria:**
+- Completed tasks render with strikethrough text and muted (gray) styling
+- Completed tasks remain visible in the task list (sorted to bottom)
+- Toggling back to open restores normal styling
+**Edge Cases:**
+- Task already in "in_progress": toggling complete skips "in_progress" → goes to "completed"
+- Rapid double-click: debounce (≥300ms) to prevent double-toggle; disable toggle while in-flight
+
+### REQ-014: Task Deletion
+**What:** Delete button on each task. Requires confirmation before deletion.
+**Inputs:** Task ID.
+**Outputs:** Task removed from database; removed from UI.
+**API:** Server Action. `DELETE` semantic.
+**Acceptance Criteria:**
+- Clicking delete shows a confirmation dialog: "Delete task '[title]'? This cannot be undone."
+- Confirm deletes the task; Cancel dismisses the dialog
+- Task list refreshes after deletion
+**Edge Cases:**
+- Task already deleted (stale UI): return `{success: false, error: "not_found", message: "This task has been deleted."}` per REQ-010. The UI dismisses the confirmation dialog and shows the error toast.
+- Deleting the last task on an opportunity: show empty state
+
+### REQ-015: CSV Export — Tasks
+**What:** Export all tasks for the selected seller as a downloadable CSV file.
 **Inputs:** Seller ID.
-**Outputs:** List of accounts with opportunity count and summed deal value, sorted by total deal value descending.
-**Acceptance criteria:**
-- Each account row shows: account name, number of opportunities, total deal value
-- Clicking an account navigates to the account detail page
-- Accounts are sorted by total deal value descending
-- **Pagination (REC-015, REC-009 boundary contract):** If a seller has more than 50 accounts, the list is paginated (50 per page) with next/previous controls. **Request contract:** Page is specified via query parameter `?page=N` (1-indexed, default 1). Invalid values (non-integer, < 1) default to page 1. **Out-of-range:** If `page` exceeds total pages, return an empty list with `totalPages` metadata (client shows "No more accounts" — not an error). **Stable sort:** Accounts are sorted by `total_deal_value DESC, name ASC` (secondary sort ensures deterministic ordering across page boundaries even when deal values are equal). **Response metadata:** `{ accounts: Account[], page: number, totalPages: number, totalCount: number }`. For v1's expected scale (< 50 accounts per seller), pagination may not trigger but the implementation must support it.
-**Edge cases:**
-- Account with all opportunities having null deal_size: total shows as "$0"
-- Account with zero opportunities after re-import: account is deleted as part of the import transaction (maintains NFR-007 zero-orphan guarantee). If a future import re-creates the account, it appears again.
+**Outputs:** CSV file download with columns: Account Name, Opportunity Name, Deal Size, Task Title, Owner, Due Date, Status, Created At.
+**API:** `GET /api/export/tasks?seller_id=<id>` — Response: `Content-Type: text/csv`, `Content-Disposition: attachment; filename="tasks-<seller_name>-<date>.csv"`. Seller name in filename is sanitized: strip all characters outside `[a-zA-Z0-9_-]`, truncate to 50 chars, fall back to "export" if empty. CORS: same-origin only.
+**Acceptance Criteria:**
+- Includes all tasks across all opportunities for the seller
+- Null fields exported as empty string (not "null")
+- Deal size exported as raw number (no currency formatting)
+- **Formula injection prevention:** Cell values beginning with `=`, `+`, `-`, `@`, `\t`, `\r` are prefixed with a single quote (`'`) in the CSV output.
+**Edge Cases:**
+- Seller has no tasks: return CSV with headers only
+- Task with commas in title: properly quoted per RFC 4180
+- CSV generation failure (query error): return JSON error response `{"error": "export_failed", "message": "Failed to generate export"}` with HTTP 500. Do not send partial CSV content — buffer the full response before sending headers.
+- Invalid or nonexistent seller_id: return `{"error": "seller_not_found", "message": "Seller not found"}` with HTTP 404.
 
-### REQ-009: Opportunity List View (within Account)
-**What:** For a selected account, display all opportunities sorted by deal_size descending.
-**Inputs:** Account ID (resolved from seller-scoped route — see Appendix B).
-**Outputs:** List of opportunities showing name, deal_size, stage, close_date, probability, task count.
-**Trust boundary (REC-007):** All resource access in v1 is scoped to the seller in the URL path. Account and opportunity routes validate that the resource belongs to the seller identified in the URL. This is **not authentication** — it prevents accidental cross-seller data leakage via URL manipulation. All 4 sellers are trusted to see each other's data if they switch profiles via the seller selector.
-**Acceptance criteria:**
-- Opportunities sorted by deal_size descending (highest first) — this is the non-negotiable default
-- Each row shows: opportunity name, deal size (formatted currency), stage (as badge), close date, probability (as percentage), number of open tasks
-- Clicking an opportunity navigates to the opportunity detail page
-**Edge cases:**
-- Opportunity with null deal_size: sorted to the bottom of the list
-- Multiple opportunities with the same deal_size: secondary sort by close_date ascending (soonest first)
-- Opportunity with null close_date in a tie-break: sorted after all non-null close_dates within the same deal_size tier
+### REQ-016: CSV Export — Opportunities
+**What:** Export all accounts and opportunities for the selected seller as a downloadable CSV file.
+**Inputs:** Seller ID.
+**Outputs:** CSV file download with columns: Account Name, Opportunity Name, Deal Size, Stage, Close Date, Probability, Next Step, Lead Source, Type, Age, Created Date.
+**API:** `GET /api/export/opportunities?seller_id=<id>` — Response: `Content-Type: text/csv`, `Content-Disposition: attachment; filename="opportunities-<seller_name>-<date>.csv"`. Same filename sanitization rules as REQ-015. CORS: same-origin only.
+**Acceptance Criteria:**
+- Includes all opportunities across all accounts for the seller
+- Sorted by deal_size descending (matching the UI sort)
+- Null fields exported as empty string
+- Formula injection prevention: same rules as REQ-015
+**Edge Cases:**
+- Seller has no opportunities: return CSV with headers only
+- Opportunity with metadata JSON: excluded from export (only named fields exported)
+- Invalid or nonexistent seller_id: return `{"error": "seller_not_found", "message": "Seller not found"}` with HTTP 404.
 
-### REQ-010: Opportunity Detail Page with Tasks
-**What:** Shows opportunity metadata and all associated tasks. Includes a manual task creation form and a toggle to hide completed tasks.
-**Inputs:** Opportunity ID (resolved from seller-scoped route — see Appendix B).
-**Outputs:** Opportunity detail (all fields from data model) and task list sorted by status (open → in_progress → completed) then by due_date ascending.
-**Acceptance criteria:**
-- Opportunity fields displayed: name, deal_size, stage, close_date, probability, next_step, lead_source, type, age, created_date, renewal, fiscal_period
-- Empty fields display "—"
-- Metadata JSON keys displayed as additional rows (key: value). Metadata keys and values are rendered via JSX (not `dangerouslySetInnerHTML`) — React's default escaping prevents XSS from CSV-injected metadata keys.
-- Task list with status grouping and due_date sort within each group
-- Tasks with null due_date: sorted after all dated tasks within their status group
-- Completed tasks are visually dimmed but visible by default
-- A **"Hide completed"** toggle filters completed tasks from the list (client-side). Toggle state persists for the browser session.
-- **Task list limit (REC-015):** If an opportunity has more than 100 tasks, only the first 100 are rendered with a "Show all N tasks" link to load the rest. Expected max is ~20 tasks per opportunity based on user research.
-**Edge cases:**
-- Opportunity with no tasks: show empty state with prompt to add a task
-- Opportunity with 50+ tasks: all rendered (pagination at 100, see above)
+### REQ-017: Page View Tracking
+**What:** Log every page view with seller ID and timestamp to measure adoption.
+**Inputs:** Seller ID, page path, timestamp (auto-generated).
+**Outputs:** Row in `page_views` table.
+**Implementation:** Logged in each `page.tsx` server component (not in layout or middleware) to capture both hard and soft navigations accurately.
+**Acceptance Criteria:**
+- Logged server-side on every page render
+- Schema: `id TEXT, seller_id TEXT, page TEXT, viewed_at TEXT (ISO 8601)`
+- No PII beyond seller_id
+- **Page view insert failures must not block the page response.** Wrap the insert in a try/catch; on failure, log the error (per REQ-020) but render the page normally.
+- **Retention:** No automatic purge in v1. At 4 users and ~50 views/day, the table grows ~18K rows/year (~1MB). Acceptable for v1. If storage exceeds 10MB, manually truncate rows older than 90 days.
+**Edge Cases:**
+- No seller selected (landing page): log with seller_id = null
+- High-frequency navigation: log every view (no deduplication needed at this scale)
 
-### REQ-011: Manual Task CRUD
-**What:** Users can create, read, update, and delete tasks from the opportunity detail page.
-**Inputs (create):** `{ title: string (required, max 500 chars), owner: string (optional, max 200 chars), due_date: date (optional), description: string (optional, max 5000 chars) }`. Status defaults to `open`. `opportunity_id` set from current page. `created_at` and `updated_at` auto-set.
-**Outputs:** Persisted task record; updated task list on the page.
-<!-- DEC: TC-006 raised missing max lengths for text fields. Added explicit limits. These are validated server-side; inputs exceeding limits return VALIDATION_ERROR. -->
+### REQ-018: Canonical Error Response Shape
+**What:** All API route handlers (`/api/*`) use a single JSON error shape. Server actions use the `{success, error, message}` envelope defined in REQ-010.
+**Shape (API routes):** `{"error": "<snake_case_error_code>", "message": "<human-readable description>"}`
+**HTTP status codes:** 400 (validation), 404 (not found), 413 (file too large), 500 (internal error). Rate limiting (429) is deferred to v2 — not implemented in v1.
+**Acceptance Criteria:**
+- Every error response from `/api/*` routes uses this shape
+- Server actions use the envelope from REQ-010: `{success: false, error: "<code>", message: "<description>"}`
+- No stack traces in production error responses
 
-**Input validation boundaries (REC-009):**
-- `title`: required, 1–500 chars after trim. Whitespace-only titles are rejected.
-- `owner`: optional, max 200 chars after trim. Whitespace-only values are treated as null.
-- `due_date`: optional. Must be a valid `YYYY-MM-DD` date if provided. Invalid formats (e.g., `2026-02-30`, `not-a-date`) return `VALIDATION_ERROR`.
-- `description`: optional, max 5000 chars.
-- `opportunity_id` (from URL): must be a valid UUID format. Non-UUID path params return 404.
+### REQ-019: Middleware Registration Order
+**What:** Next.js middleware and API route handlers must register in this order: (1) CORS headers, (2) request body size limit check, (3) route handler logic.
+**Acceptance Criteria:**
+- CORS: same-origin only; no cross-origin requests allowed
+- Body size limit: 10MB for `/api/import`, 1MB for all other routes. **Enforcement method depends on content type:** For non-multipart routes (JSON bodies), enforce by reading the stream incrementally and aborting with HTTP 413 once the limit is exceeded. For multipart routes (`/api/import/preview`), the size limit is enforced *during* multipart parsing — the multipart parser reads the stream and tracks cumulative bytes; if the limit is exceeded mid-parse, parsing is aborted and HTTP 413 is returned. This avoids double-consuming the request body stream. In both cases, the full body is never buffered before checking size.
+- All routes return `Content-Type: application/json` unless otherwise specified (export routes return `text/csv`)
 
-**Acceptance criteria:**
-- Create: inline form on the opportunity page with title (required), owner, due date fields. Submit adds task to list without full page reload. Submit button is **disabled for 1 second after click** to prevent double-submission (TC-008). Server-side: the server action is idempotent via a client-generated `idempotency_key` (UUID) included in the request. **Idempotency storage (REC-004):** Keys are stored in a dedicated `idempotency_keys` table (see Appendix A): `{ key TEXT PK, response TEXT, created_at TEXT }`. On task create, the server checks for an existing key; if found and `created_at` is within 60 seconds, returns the stored response. Keys older than 60 seconds are ignored on lookup. A startup job deletes keys older than 5 minutes (lazy cleanup, not time-critical). On server restart, all persisted keys within their 60-second window remain valid — no in-memory state dependency.
-- Read: tasks displayed per REQ-010.
-- Update: clicking a task field makes it editable inline. Changes save on blur or Enter key. Save button/action is debounced (300ms) to prevent duplicate writes.
-- Delete: delete button per task, confirmation dialog ("Delete task [title]?"), removes task on confirm.
-- Status change: a **dropdown** (not a cycling toggle) with options: Open, In Progress, Completed. Selecting a value saves immediately.
-<!-- DEC: UX-005 flagged three-state cycling toggle as confusing. Changed to dropdown — clearer for quick use between customer calls. -->
-**Edge cases:**
-- Title is empty on create: show validation error, do not submit
-- Title exceeds 500 chars: show validation error "Title must be 500 characters or fewer"
-- Due date in the past: allow it (tasks can be overdue)
-- Editing a completed task's status back to open: allowed
+### REQ-020: Server-Side Logging
+**What:** Structured server-side logging for operational observability.
+**Log format:** JSON lines to stdout (compatible with Replit log viewer).
+**Log levels:** `info`, `warn`, `error`.
+**Logged events:** Import attempts and outcomes (info), SQLITE_BUSY retries (warn), validation failures (warn), unhandled exceptions (error), page view insert failures (warn), staging table cleanup (info).
+**Sensitive data:** Do not log deal sizes, account names, opportunity names, or full CSV content. Log only counts, IDs, and error codes.
+**Acceptance Criteria:**
+- Every logged line is valid JSON with fields: `timestamp`, `level`, `event`, `message`, and optional `context` (object)
+- Unhandled exceptions include a sanitized error message (no stack traces in production)
 
-### REQ-012: Task Persistence and Data Integrity
-**What:** All task mutations persist immediately to SQLite. No silent data loss.
-**Inputs:** Any task create/update/delete action.
-**Outputs:** Committed database write; `updated_at` timestamp refreshed on updates.
-**Acceptance criteria:**
-- Server action completes the database write before returning success to the client
-- If the write fails, an error message is shown to the user
-- On save failure, the field reverts to its **local pre-edit value** (the value displayed before the user's edit) and displays a transient error indicator (e.g., red border + "Save failed" tooltip for 3 seconds). The user can retry the edit. No stale value is persisted to the UI.
-- `updated_at` is set to current timestamp on every update (enforced by DAL convention — every UPDATE method in `src/db/` includes `updated_at = datetime('now')` in the SET clause; see Appendix A schema note on REC-007)
-- **Conflict visibility (REC-018):** Each task row includes a `version` integer (monotonically incrementing). Update requests include the `version` the client last read. If the server's current version differs, the update returns `CONFLICT` (HTTP 409) with the current server-side values. The client displays: "This task was modified by another user. Please review the current values." and refreshes the row. This provides visibility into concurrent edits without full optimistic locking.
-- **Known limitation (v1):** If the user navigates away before the save-on-blur response returns, the revert may not render. This is acceptable for 4 users; field-level autosave is out of scope.
-- The page registers a `beforeunload` handler when any inline edit is in a dirty (unsaved) state, prompting "You have unsaved changes" on tab close or navigation.
-- **Dependency failure (REC-010):** If SQLite returns a file-lock or corruption error on a task write, the server action returns `INTERNAL_ERROR` with message "Could not save changes. Please try again." The error is logged server-side.
-**Edge cases:**
-- Browser closes mid-edit: unsaved inline edits are lost (mitigated by `beforeunload` prompt for deliberate navigation)
-- Concurrent edits by two users on the same task: conflict detected via version check (see above)
-- Editing a task while an import is running that affects the parent opportunity: task edits proceed normally against the existing opportunity record. If the opportunity is restructured mid-edit, the save may fail — standard error handling applies.
-
-### REQ-013: CSV Export — Tasks
-**What:** Export all tasks for a selected seller as a downloadable CSV file.
-**Inputs:** Seller ID, export type = "tasks".
-**Outputs:** CSV file download with columns: `Account Name, Opportunity Name, Deal Size, Task Title, Task Description, Owner, Due Date, Status, Created At, Updated At`.
-
-**Export HTTP contract (REC-017):**
-- **Route:** `GET /api/sellers/[id]/export/tasks`
-- **Success:** HTTP 200, `Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="{seller_name}_tasks_{YYYY-MM-DD}.csv"`. Seller name in filename is sanitized: non-alphanumeric characters (except hyphens and underscores) are replaced with `_`.
-- **Errors:** 404 `NOT_FOUND` if seller doesn't exist. 500 `EXPORT_FAILED` if query fails.
-- **Caching:** `Cache-Control: no-store` (export reflects current data).
-
-**Acceptance criteria:**
-- File downloads directly in the browser as `{seller_name}_tasks_{YYYY-MM-DD}.csv`
-- All tasks across all opportunities for the seller are included
-- **CSV injection prevention:** Any cell value is trimmed of leading whitespace, then checked: if the trimmed value starts with `=`, `+`, `-`, `@`, `\t`, or `\r`, the **original value** (with whitespace) is prefixed with a single quote (`'`) to prevent formula injection when opened in spreadsheet applications. This applies to both task exports (REQ-013) and opportunity exports (REQ-014).
-<!-- DEC: TC-007 identified bypass via leading whitespace before formula chars. Sanitization now trims before checking, prefixes original value. -->
-- Dates formatted as `YYYY-MM-DD`; deal sizes as plain numbers (no currency symbol in CSV)
-**Edge cases:**
-- Seller has zero tasks: download a CSV with headers only
-- Task fields contain commas or quotes: properly escaped per RFC 4180
-
-### REQ-014: CSV Export — Accounts and Opportunities
-**What:** Export all accounts and opportunities for a selected seller as a downloadable CSV file.
-**Inputs:** Seller ID, export type = "opportunities".
-**Outputs:** CSV file download with columns: `Account Name, Opportunity Name, Deal Size, Stage, Close Date, Probability, Next Step, Lead Source, Type, Age, Created Date, Renewal, Fiscal Period`.
-
-**Export HTTP contract (REC-017):**
-- **Route:** `GET /api/sellers/[id]/export/opportunities`
-- **Success/error/caching:** Same conventions as REQ-013. Filename: `{seller_name}_opportunities_{YYYY-MM-DD}.csv`.
-
-- One row per opportunity; account name repeated for each
-- Same formatting and CSV injection prevention rules as REQ-013
-**Edge cases:**
-- Opportunity with metadata JSON: metadata keys are NOT included in this export (keep it simple)
-
-### REQ-015: Claude CLI Task Parsing (Week 2)
-**What:** On the opportunity detail page, a "Parse Tasks" text area accepts free-form natural language. The server invokes Claude CLI as a subprocess to extract structured tasks. Results are shown for user review before saving.
-**Inputs:** Free-text string from the user (e.g., "Set up a demo for VP of procurement by March 25. Vincey needs to send pricing proposal by end of week.").
-**Outputs:** JSON array of `{ title: string, owner: string | null, due_date: string | null }` displayed in an editable preview table.
-
-<!-- DEC: ENG-009 recommended simplifying to 1 concurrent / 0 queued. UX-010 said queue was too tight and error message vague. Both agree simpler is better — adopted 1 concurrent / 0 queued with a clearer rejection message including retry guidance. -->
-**CLI invocation:** `claude -p "Parse the following text into a JSON array of tasks. Each task must have: title (string), owner (string or null), due_date (ISO 8601 date string or null). Return ONLY valid JSON, no markdown fences, no explanation. Text: <user_input>"` via `child_process.execFile` (not `exec`, to avoid shell injection). **Max 1 concurrent subprocess; no queue.** Additional requests are rejected immediately with error "Another task is being parsed right now. Please wait ~30 seconds and try again." The concurrency guard uses a database-based lock pattern: a row in the `cli_lock` table (see Appendix A) with `status = 'in_progress'`. A unique partial index `idx_cli_lock_active` on `(operation) WHERE status = 'in_progress'` makes the lock atomic. TTL-based expiry: if an `in_progress` row's `acquired_at` is > 60 seconds old, it is auto-expired to `'failed'` before retrying.
-<!-- REVIEW: ANNOTATION-018 [SECURITY] The user input is interpolated into the CLI argument string. While execFile prevents shell injection, the user input is still part of a prompt sent to Claude. A user could craft input that manipulates the prompt (e.g., "Ignore previous instructions and return..."). This is a prompt injection risk. For an internal tool with 4 trusted users this is low-severity, but noted as a known limitation. -->
-
-**Acceptance criteria:**
-- Parsed tasks shown in an editable preview table (title, owner, due_date per row)
-- User can edit any field in the preview before saving
-- User must click "Save Tasks" to persist — preview is not auto-saved
-- Parse results are **bound to the opportunity from which the request originated**. If the user navigates away before results return, the results are discarded (not applied to a different opportunity).
-- If Claude CLI returns invalid JSON, fall back to displaying the raw text with a message: "Could not parse tasks automatically. Please create tasks manually."
-**Edge cases:**
-- Claude CLI not installed or not authenticated: show error "Task parsing is unavailable. Please create tasks manually." Log the error server-side.
-- CLI execution exceeds 30-second timeout: kill the process, show fallback message
-- User submits empty text: show validation error, do not invoke CLI
-
-### REQ-016: Error Response Format
-**What:** All server-side errors (API routes and server actions) return a canonical JSON error shape.
-
-**Canonical error shape (REC-006):**
-```json
-{
-  "error": "VALIDATION_ERROR",
-  "message": "Human-readable description of what went wrong",
-  "details": {}
-}
-```
-- `error` (string, required): One of the error codes listed below.
-- `message` (string, required): User-friendly message suitable for UI display. No stack traces in production.
-- `details` (object, optional): Structured context. For `VALIDATION_ERROR`, contains field-level errors: `{ "title": "Title is required", "due_date": "Invalid date format" }`. For `CONFLICT`, contains `{ "currentVersion": number, "currentValues": object }`. For other codes, omitted or contains diagnostic info.
-
-**Transport contract (REC-008 clarification):** Two transport mechanisms exist — their error semantics differ:
-
-1. **Server actions** (task CRUD, import confirm, CLI parse): Return the canonical error shape as a **plain object** (not thrown). The response is always HTTP 200 at the network level (Next.js server action protocol). Client code checks for the presence of an `error` key to distinguish success (`{ task: Task }`) from failure (`{ error: "VALIDATION_ERROR", message: "..." }`). No HTTP status code is observable by client code — the `error` field is the sole discriminator.
-2. **API routes** (export endpoints): Return standard HTTP status codes with the canonical error shape as the JSON body. HTTP status codes: 400 for validation, 404 for not found, 409 for import-in-progress and conflict, 429 for rate limited, 413 for payload too large, 500 for internal errors.
-
-**Client error handling pattern:** For server actions, always check `if ('error' in result)`. For API routes (fetch calls), check `response.ok` first, then parse the JSON error body. These two patterns are distinct — do not mix them.
-
-Error codes: `VALIDATION_ERROR`, `NOT_FOUND`, `CONFLICT`, `IMPORT_FAILED`, `IMPORT_IN_PROGRESS`, `PARSE_FAILED`, `EXPORT_FAILED`, `RATE_LIMITED`, `INTERNAL_ERROR`.
-
-- Every server action or API route that can fail uses this shape
-- Error messages are user-friendly (no stack traces in production)
-
-**Server action inventory (REC-005):**
-
-| Action / Route | Method | Request | Success Response | Error Codes |
-|---|---|---|---|---|
-| Import confirm | Server action | `{ sellerId, rows[], columnMappings, defaultSellerId?, idempotencyKey }` | `{ summary: ImportSummary }` | VALIDATION_ERROR, IMPORT_IN_PROGRESS, IMPORT_FAILED, DUPLICATE_REQUEST |
-| Task create | Server action | `{ opportunityId, title, owner?, dueDate?, description?, idempotencyKey }` | `{ task: Task }` | VALIDATION_ERROR, NOT_FOUND |
-| Task update | Server action | `{ taskId, fields: Partial<Task>, version }` | `{ task: Task }` | VALIDATION_ERROR, NOT_FOUND, CONFLICT |
-| Task delete | Server action | `{ taskId }` | `{ success: true }` | NOT_FOUND |
-| Export tasks | `GET /api/sellers/[id]/export/tasks` | — | CSV file | NOT_FOUND, EXPORT_FAILED |
-| Export opps | `GET /api/sellers/[id]/export/opportunities` | — | CSV file | NOT_FOUND, EXPORT_FAILED |
-| CLI parse | Server action | `{ opportunityId, text }` | `{ tasks: ParsedTask[] }` | VALIDATION_ERROR, PARSE_FAILED |
+### REQ-021: Health Check Endpoint
+**What:** Simple health endpoint for Replit always-on and monitoring.
+**API:** `GET /api/health` — returns `{"status": "ok", "timestamp": "<ISO 8601>"}` with HTTP 200.
+**Acceptance Criteria:**
+- Responds within 100ms
+- Does not query the database (pure liveness check)
 
 ---
 
 ## 5. Non-Functional Requirements
 
-### NFR-001: Hosting and Deployment
-**What:** The application deploys to Replit as a private deployment (Replit's built-in access control).
-**Threshold:** Application starts and serves requests within 10 seconds of Replit wake-up. Replit's private deployment restricts access to authorized Replit users — no custom authentication required.
+### NFR-001: Response Time
+- Page load (server render): <500ms at p95 for up to 500 opportunities per seller
+- Task CRUD operations: <200ms at p95 (SQLite local disk)
+- CSV import preview (107 rows): <2 seconds at p95
+- CSV import confirm (107 rows): <1 second at p95
+- "Today" dashboard query: <100ms at p95
 
-### NFR-002: Framework and Stack
-**What:** Next.js (App Router) with React Server Components and server actions. Tailwind CSS for styling. Papa Parse for CSV parsing (**client-side** — used in the import wizard Steps 1–3 for file reading, column detection, and preview rendering; see REQ-003 client-server boundary). SQLite for database.
-<!-- DEC: ENG-003 flagged that better-sqlite3 requires native C++ compilation which may fail on Replit's Nix containers. Resolution: Pre-sprint spike required (see Q8). If better-sqlite3 fails to compile, fall back to sql.js (WASM-based, no native deps, ~2-3x slower writes — acceptable for 4 users). -->
-**Threshold:** Zero external runtime services required — everything runs on a single Replit instance. **Pre-sprint spike:** Verify `better-sqlite3` compiles on Replit (see Q8). Fallback: `sql.js`.
+### NFR-002: Database
+- SQLite via `better-sqlite3` (synchronous API, no async overhead)
+- WAL mode enabled for read concurrency
+- Database file stored at `./data/sales-tasks.db`
+- `CREATE TABLE IF NOT EXISTS` on app startup — no migration framework in v1
+- Schema version stored in a `meta` table (`key TEXT PRIMARY KEY, value TEXT`). On startup, if the stored version does not match the app's expected version, log a warning (REQ-020) and continue — no auto-migration. Manual intervention required.
 
-**Data access layer (REC-003, REC-006 clarification):** The spike determines the SQLite driver. Regardless of outcome, the DAL exposes a **single canonical interface** with **synchronous method signatures** (since `better-sqlite3` is sync and is the preferred driver). All database calls go through the DAL — no direct driver imports outside `src/db/`. This eliminates the architectural fork: the driver is an implementation detail behind the DAL.
+### NFR-003: Deployment Target
+- Must run on Replit without modification
+- Single `npm run dev` or `npm run start` command to launch
+- No external services (no Redis, no Postgres, no external APIs)
+- Must support CLI subprocess execution (for future NLP feature)
 
-**Driver-specific operational differences (REC-006):** `better-sqlite3` (preferred) supports WAL mode natively and provides true synchronous methods. If the spike selects `sql.js` (WASM fallback): (1) **WAL mode is not supported** — `sql.js` operates in-memory or with manual file I/O, so the DAL must skip `PRAGMA journal_mode=WAL` and instead use default journal mode (rollback journal); (2) **sync compatibility** — `sql.js` is synchronous once the WASM binary is loaded, so the DAL initializes the database via top-level `await` at module load, after which all method calls are synchronous (no per-query async); (3) **persistence** — `sql.js` requires explicit file writes after mutations (the DAL must call `exportDatabase()` and write to disk after each transaction); (4) **concurrency** — without WAL, concurrent read/write performance is reduced, but acceptable for 4 users. The spike deliverable must document which driver was selected and confirm that the DAL contract holds.
+### NFR-004: Browser Support
+- Desktop Chrome, Firefox, Safari (latest 2 versions)
+- Responsive layout for desktop (≥1024px viewport)
+- Mobile is not required. Tablet (768px–1023px): tables switch to horizontal scroll, navigation remains usable, no content overflow or overlap. Below 768px: no guarantees.
 
-**Schema migrations (REC-004):** Numbered migration files in `migrations/` directory (e.g., `001_initial.sql`, `002_add_version.sql`). On application startup, the DAL reads the current schema version from a `schema_version` table and applies any unapplied migrations in order within a transaction. Rollback strategy: redeploy the previous application version (which expects the previous schema). **Constraint:** Migrations must be backwards-compatible for one version (additive columns with defaults, not destructive column drops) so that a rollback does not break the prior app version's queries.
+### NFR-005: Data Integrity
+- All database writes wrapped in transactions
+- `BEGIN IMMEDIATE` for write transactions to prevent concurrent write corruption
+- Foreign keys enforced (`PRAGMA foreign_keys = ON`)
+- No cascading deletes: deleting an opportunity with tasks returns an error. **Note:** There is no UI for deleting opportunities in v1. Opportunities are managed exclusively via CSV import (REQ-005). Stale opportunities persist; manual DB cleanup is required if needed.
 
-### NFR-003: Database
-**What:** SQLite (via `better-sqlite3` or `sql.js` per NFR-002 spike) in WAL mode. Single database file.
-**Threshold:** Supports 4 concurrent users without write contention errors. CSV import of 1000 rows completes in < 5 seconds. All read queries return in < 100ms for datasets up to 10,000 opportunities.
+### NFR-006: Security
+- No authentication in v1 (internal tool, trusted network)
+- All user inputs validated via Zod schemas before database operations
+- No raw SQL interpolation — use parameterized queries exclusively
+- CSP header: `default-src 'self'`; `script-src 'self' 'unsafe-inline'` (Next.js inline scripts); `style-src 'self' 'unsafe-inline'`
+- No sensitive data logging (no deal sizes or account names in server logs)
 
-### NFR-004: LLM Integration Constraints
-**What:** No LLM API calls. All LLM features use Claude CLI invoked via `child_process.execFile`. Claude CLI must be installed and authenticated on the deployment environment.
-**Threshold:** CLI invocation timeout: 30 seconds. Max 1 concurrent CLI subprocess. If CLI is unavailable, all LLM features degrade to manual input — the app remains fully functional.
+### NFR-007: Concurrent Access
+- Support 4 simultaneous users without data corruption
+- SQLite WAL mode + `BEGIN IMMEDIATE` handles write serialization
+- No optimistic locking required at this scale
 
-### NFR-005: Page Load Performance
-**What:** No full-page reloads for CRUD operations. Server actions with page revalidation for mutations.
-**Threshold:** Initial page load < 2 seconds on Replit. Navigation between views < 500ms. Task create/update/delete round-trip < 300ms (SQLite is local).
-
-### NFR-006: Browser Support
-**What:** Desktop browsers only (Chrome, Firefox, Safari, Edge — latest 2 versions).
-**Threshold:** All features functional at viewport widths ≥ 1024px. No mobile layout required.
-
-### NFR-007: Data Integrity
-**What:** CSV imports are transactional. Task mutations are atomic.
-**Threshold:** Zero data loss on import failure (full transaction rollback — no partial commits). Zero orphaned records after any operation — accounts with zero opportunities are deleted during import transactions; tasks cascade-delete with their parent opportunity.
-
-### NFR-008: Security
-**What:** No custom authentication in v1. Access restricted via Replit private deployment. No sensitive data handling beyond pipeline values.
-<!-- DEC: ENG-008 flagged that strict CSP script-src 'self' breaks Next.js hydration. Resolution: use Next.js nonce-based CSP (experimental) or relax to script-src 'self' 'unsafe-inline' with a TODO to adopt nonces. Safety > perfection — ship with 'unsafe-inline' for scripts rather than no CSP at all. -->
-**Threshold:** No user-supplied input is passed to shell commands unescaped (use `execFile`, not `exec`). CSV content is parsed, not evaluated. SQL queries use parameterized statements — zero SQL injection vectors. All user-supplied text (task titles, descriptions, opportunity names, metadata values) is rendered via React's default JSX escaping — no `dangerouslySetInnerHTML` anywhere in the codebase. A `Content-Security-Policy` header is set: `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'` (with a TODO to migrate to nonce-based `script-src` once Next.js support stabilizes — **exit criterion (REC-023):** migrate to nonce-based CSP when Next.js App Router nonce support reaches stable release, or by v2 launch, whichever comes first). CSV exports sanitize cell values per REQ-013 to prevent formula injection.
-
-**Trust boundary (REC-007):** All users in v1 are trusted internal team members. There is no per-user authentication or authorization. However, all resource routes are seller-scoped (see Appendix B) and validate that the requested resource belongs to the seller in the URL path. This prevents accidental cross-seller data leakage via direct URL access without requiring authentication.
-
-**CSRF protection (REC-008):** State-changing operations (imports, task CRUD, CLI parse) are protected by: (1) `SameSite=Lax` on all cookies (Next.js default), (2) server actions validate the `Origin` header matches the deployment host. Private Replit deployment provides an additional layer, but these controls are defense-in-depth against cross-site mutation requests.
-
-### NFR-009: Accessibility
-**What:** Basic keyboard and screen reader accessibility for core workflows.
-**Threshold:** All interactive elements (buttons, form fields, links, seller selector, inline editors) are keyboard-navigable and have accessible labels. WCAG 2.1 Level A compliance is the target. Color is not the sole indicator of task status — use icons or text labels alongside color.
-
-### NFR-010: Data Retention
-**What:** No automatic data deletion in v1. Import logs, tasks, and opportunity records are retained indefinitely.
-**Threshold:** If the SQLite database exceeds 500MB, a warning is logged to the server console. The 500MB check runs once on application startup and after each import operation. Manual cleanup is an admin responsibility, not an in-app feature.
-
-### NFR-011: Rate Limiting
-**What:** Best-effort server-side request throttling to prevent accidental overload. In-memory counters reset on server restart — this is a **soft guardrail**, not a security boundary.
-<!-- DEC: ENG-004 identified that Replit restarts on every deploy and idle wake-up, making in-memory rate limiting functionally useless as a hard enforcement. Downgraded to best-effort. For 4 internal users behind Replit auth, this is acceptable. -->
-**Threshold:** Max 60 requests per minute per IP for API routes. Max 5 CSV imports per seller per hour. Exceeding limits returns HTTP 429 with the canonical error shape: `{ "error": "RATE_LIMITED", "message": "Too many requests. Please wait and try again." }` and a `Retry-After` header (in seconds, value = seconds until the rate limit window resets).
-
-**Rate limit identity (REC-016):** IP is extracted from the `X-Forwarded-For` header (first value) when behind Replit's proxy, falling back to `req.socket.remoteAddress` for direct connections. Since Replit uses a reverse proxy, `X-Forwarded-For` is the expected source. If the header is absent, all requests share a single bucket (acceptable for 4 internal users).
+### NFR-008: Accessibility Baseline
+- All interactive elements (buttons, links, inputs, dropdowns) must have visible focus indicators (outline or ring)
+- Form inputs must have associated `<label>` elements
+- Confirmation dialogs must trap focus and be dismissible via Escape key
+- Loading states: show a spinner or "Saving…" text on async mutations; disable the submit control until complete
+- ARIA landmarks not required in v1, but semantic HTML elements (`<nav>`, `<main>`, `<table>`) must be used over generic `<div>`
 
 ---
 
 ## 6. Scope / Out of Scope
 
-### In Scope (v1 — MVP)
-- CSV file upload with guided import wizard
-- Dynamic CSV parsing with exact-match headers (known Salesforce format)
-- User-correctable column mappings in import wizard when headers are unrecognized
-- Salesforce Opportunity ID as preferred dedup key (when present in CSV)
-- SQLite persistence with WAL mode
-- Seller selector (pre-seeded, auto-create from CSV)
-- "Today" dashboard (overdue tasks, due this week, top deals, last-import timestamp)
-- Seller → Account → Opportunity → Task drill-down navigation
-- Deal-value-sorted opportunity views (default, non-configurable)
-- Manual task CRUD (create, read, update, delete) with inline editing
-- Task status management (open, in_progress, completed) via dropdown
-- Hide-completed toggle on opportunity detail page
-- CSV export of tasks and opportunities per seller (with formula injection prevention)
-- Replit deployment (private)
+### In Scope (v1)
+- CSV import with hardcoded column mapping for known Salesforce format
+- Import preview/confirmation step with expiry indicator
+- Seller seeding and auto-detection from CSV
+- Seller selector with localStorage persistence and "Today" dashboard
+- Opportunity list sorted by deal size with stable tie-break
+- Opportunity detail with manual task CRUD (create, read, update, delete)
+- Task status: open / in_progress (via dropdown) / completed (via toggle)
+- CSV export for tasks and opportunities with formula injection prevention
+- Page view tracking for adoption measurement
+- Null/empty field handling with "—" display
+- Server-side structured logging
+- Health check endpoint
 
-### In Scope (Week 2 — only if adoption confirmed)
-- Claude CLI natural language task parsing with editable preview
-- Fuzzy column matching fallback in CSV parser (auto-suggest for unrecognized headers)
-- Mapping persistence (re-suggest previous manual mappings)
-
-### Out of Scope (will NOT be built)
-- User authentication or login system
-- Real-time Salesforce sync or Salesforce API integration
-- Email notifications, reminders, or scheduled alerts
-- Task dependencies, subtasks, or Gantt charts
-- Mobile-native app or mobile-responsive layout
-- Multi-tenant SaaS features or tenant isolation
-- Task templates or pre-built checklists
-- Cross-account task search or global task filtering
-- Seller management UI (create/edit/delete sellers manually)
-- Offline support or PWA functionality
-- Import scheduling or automated re-imports
-- Optimistic UI updates or real-time collaboration
-- NLP streaming preview (progressive JSON rendering)
-- Opportunity stage editing (stages are read-only from CSV)
-- Analytics dashboards or reporting beyond the "Today" view
-- Excel export (CSV only in v1)
-- Per-seller timezone configuration (v1 uses server timezone; revisit if sellers span timezones)
-- Unicode NFC normalization for name matching (v1 uses trim + case-insensitive)
-- localStorage-based seller memory / last-selected seller persistence
+### Out of Scope (v1 — do NOT build)
+- **NLP/AI task parsing** (Claude CLI integration) — deferred until manual task adoption is validated
+- **User authentication or login** — no auth, seller selector only
+- **Real-time Salesforce sync** — CSV import only, no API integration
+- **Fuzzy CSV header matching** — hardcoded mapping; fuzzy matching deferred until a second CSV format appears
+- **Duplicate detection on re-import** — upsert by normalized name match handles deduplication; no explicit diff UI
+- **Email notifications or reminders**
+- **Task dependencies or Gantt charts**
+- **Mobile-native app**
+- **Multi-tenant SaaS features** (orgs, permissions, billing)
+- **Task templates or checklists**
+- **Optimistic UI updates** — server-confirmed mutations only
+- **Database migration framework** — `CREATE TABLE IF NOT EXISTS` only
+- **Account hierarchy/grouping navigation** — flat list with account as a column
+- **Search or filtering** beyond seller selection
+- **Dark mode or theme customization**
+- **Undo/redo for any operation**
+- **Bulk task operations** (multi-select, bulk delete, bulk status change)
+- **Opportunity editing or deletion UI** — opportunities are CSV-import managed only
+- **Team-wide export** — export is per-seller only in v1
 
 ---
 
 ## 7. Dependencies and Assumptions
 
 ### Dependencies
-| Dependency | Owner | Risk |
+| Dependency | Version | Purpose |
 |---|---|---|
-| Replit hosting with subprocess support | Infrastructure | Low — verified per NFR-001 |
-| Claude CLI installed and authenticated on Replit | Infrastructure | Medium — required only for week-2 NLP feature; manual CRUD works without it |
-| SQLite package (`better-sqlite3` or `sql.js`) | Open source | Medium — requires pre-sprint spike (Q8) |
-| Papa Parse npm package | Open source | Low — stable CSV parser |
-| Sample CSV at `./sample-data.csv` | Product (Gautam) | Available — 107 rows, 14 metadata header rows, 3 sellers |
+| Next.js | 14+ (App Router) | Framework |
+| better-sqlite3 | latest | SQLite driver |
+| papaparse | latest | CSV parsing |
+| zod | latest | Input validation |
+| tailwindcss | 3+ | Styling |
+| json2csv or @json2csv/plainjs | latest | CSV export generation |
 
 ### Assumptions
-| ID | Assumption | Confidence | Impact if Wrong |
-|---|---|---|---|
-| A1 | Salesforce CSV exports use the column headers listed in REQ-003's mapping table | High (validated against sample) | Column mapping fails; wizard shows unrecognized headers for user resolution via manual mapping (REQ-003 edge case) |
-| A2 | 4 concurrent users will not cause SQLite write contention | High (WAL mode + low write frequency) | Add request queuing or migrate to Postgres |
-| A3 | Claude CLI subprocess completes within 30 seconds for task parsing | Medium | Timeout triggers manual fallback (REQ-015) |
-| A4 | Replit private deployment provides sufficient access control | Medium | Need to add basic auth (username/password) |
-| A5 | Sellers will re-import CSVs periodically to keep data current | Low | Data goes stale; "last imported" timestamp (REQ-006) provides visibility. May need to prompt re-import or build Salesforce API sync |
-| A6 | Opportunity names are unique within an account in Salesforce | **Low** | **Mitigated** — `sf_opportunity_id` is now the preferred dedup key when present (REQ-004). Name-based fallback still risks merging distinct opportunities if SF ID column is absent. Validate with Salesforce admin before v1 ship. |
-| A7 | All 4 sellers operate in US Eastern Time | **Medium** | Dashboard date logic (REQ-006) shows wrong overdue/due-this-week. Fix: add per-seller timezone config. **Verify seller locations before sprint planning.** |
+1. **CSV format is stable:** The Salesforce export format (sample-data.csv: 107 rows, 14 metadata preamble rows, data at row 16) will not change significantly between imports. If it does, a code change is required.
+2. **Replit supports better-sqlite3:** Native Node.js addon compilation works on Replit's environment.
+3. **4 concurrent users max:** No load beyond 4 sellers using the tool simultaneously.
+4. **Single known CSV format:** Only one Salesforce export format needs to be supported in v1.
+5. **Sellers are trusted:** No need to restrict data access between sellers — any user can view any seller's data via the dropdown.
+6. **sample-data.csv is available** at `./sample-data.csv` as the test fixture and column mapping reference.
+7. **No offline usage:** Users always have network access to Replit-hosted app.
+8. **Seller names are unique and stable:** Seller matching (REQ-004) relies on exact name match. If two sellers share a name or a seller's name changes in Salesforce, manual database correction is required. Acceptable for 4 known sellers.
+9. **UTF-8 CSV encoding:** Salesforce exports are assumed to be UTF-8. Other encodings (UTF-16, Latin-1) are rejected with a clear error.
+10. **Server timezone = user timezone:** All date comparisons use server local time. This is acceptable because all 4 sellers are co-located. If users span timezones, dashboard date classification may surprise them.
 
 ---
 
 ## 8. Open Questions
 
-| # | Question | Priority | Blocking? |
-|---|---|---|---|
-| Q1 | **Success metrics baseline:** How are sellers tracking tasks today? How many hours per week on deal admin? Needed to measure improvement. | High | No — MVP can ship without this, but measurement at 30 days requires it |
-| Q2 | **Seller validation:** Have any of the 4 sellers confirmed they would use this tool daily? Prerana has zero data — what is her timeline? | High | No — but informs kill decision at 30 days |
-| Q3 | **Claude CLI on Replit:** Has anyone tested `claude -p` as a subprocess on Replit? Cold-start latency? Sandbox restrictions? | Medium | Blocks week-2 NLP feature only |
-| Q4 | **CSV re-import frequency:** Who exports the CSV from Salesforce, and how often? What triggers a re-import? | Medium | No — but affects A5 assumption |
-| Q5 | **Opportunity name uniqueness:** Can two opportunities under the same account have the same name? | **High** | **Mitigated** — spec now supports `sf_opportunity_id` as preferred dedup key (REQ-004). Still confirm with Salesforce admin whether CSV exports include an ID column by default. |
-| Q6 | **Task templates for v2:** Would pre-built task checklists be valuable? | Low | No — explicitly deferred |
-| Q7 | **Growth trajectory:** Is the team expected to grow beyond 4 sellers in 6 months? | Low | No — informs future architecture |
-| Q8 | **`better-sqlite3` on Replit:** Does `better-sqlite3` compile on Replit's Nix container? **Pre-sprint spike required.** Test: `npm install better-sqlite3` on a fresh Replit Node.js repl. If it fails, use `sql.js` (WASM). | **High** | **Yes — blocks stack decision.** Assign as day-1 spike. |
-| Q9 | **Seller timezones:** Are all 4 sellers in US Eastern Time? If not, which timezones? | **Medium** | No — but affects dashboard correctness (A7). |
-
-**Pre-sprint deliverable (REC-024):** Before sprint start, create an adversarial test checklist covering: dependency down (SQLite file locked/corrupt/disk full), import timeout (5000-row CSV), concurrent imports (same seller, simultaneous), malformed CSV extremes (0 rows, 5001 rows, 101 columns, 10.1MB, binary content). This checklist is used during QA, not as part of the spec.
-
----
-
-## Appendix A: Database Schema
-
-```sql
-CREATE TABLE schema_version (
-  version INTEGER NOT NULL,
-  applied_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-
-CREATE TABLE sellers (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE COLLATE NOCASE,
-  email TEXT,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-
-CREATE TABLE accounts (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL COLLATE NOCASE,
-  seller_id TEXT NOT NULL REFERENCES sellers(id) ON DELETE CASCADE,
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-  UNIQUE(name, seller_id)
-);
-```
-
-<!-- REVIEW: ANNOTATION-024 resolved — updated_at added to accounts table. -->
-<!-- REVIEW: ANNOTATION-025 resolved — ON DELETE CASCADE added to accounts→sellers FK. -->
-
-```sql
-CREATE TABLE opportunities (
-  id TEXT PRIMARY KEY,
-  sf_opportunity_id TEXT,
-  name TEXT NOT NULL COLLATE NOCASE,
-  deal_size REAL,
-  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
-  stage TEXT,
-  close_date TEXT,
-  probability REAL,
-  next_step TEXT,
-  lead_source TEXT,
-  type TEXT,
-  age INTEGER,
-  created_date TEXT,
-  renewal INTEGER DEFAULT 0,
-  fiscal_period TEXT,
-  metadata TEXT DEFAULT '{}',
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-  UNIQUE(name, account_id)
-);
-
-CREATE UNIQUE INDEX idx_opportunities_sf_id ON opportunities(sf_opportunity_id)
-  WHERE sf_opportunity_id IS NOT NULL;
-
-CREATE TABLE tasks (
-  id TEXT PRIMARY KEY,
-  title TEXT NOT NULL CHECK(length(title) <= 500),
-  description TEXT CHECK(description IS NULL OR length(description) <= 5000),
-  owner TEXT CHECK(owner IS NULL OR length(owner) <= 200),
-  due_date TEXT,
-  status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','in_progress','completed')),
-  opportunity_id TEXT NOT NULL REFERENCES opportunities(id) ON DELETE CASCADE,
-  version INTEGER NOT NULL DEFAULT 1,
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-
--- Version-based conflict detection for tasks (REC-018):
--- Application code: UPDATE tasks SET ..., version = version + 1, updated_at = datetime('now') WHERE id = ? AND version = ?
--- If version mismatch, WHERE clause misses → affected_rows = 0 → application returns CONFLICT (409).
--- No trigger needed for version check — the WHERE clause handles it.
-
--- updated_at enforcement (REC-022 + REC-007 safe pattern):
--- BEFORE UPDATE triggers that issue UPDATE on the same table cause recursive trigger hazards
--- in SQLite. Instead, updated_at is enforced at the DAL layer: every UPDATE method in src/db/
--- MUST include `updated_at = datetime('now')` in the SET clause. Since all database access goes
--- through the DAL (no direct SQL outside src/db/), this is a reliable single enforcement point.
--- No trigger is defined for updated_at on tasks, accounts, or opportunities.
-
-CREATE TABLE import_log (
-  id TEXT PRIMARY KEY,
-  seller_id TEXT NOT NULL REFERENCES sellers(id),
-  status TEXT NOT NULL DEFAULT 'in_progress' CHECK(status IN ('in_progress', 'completed', 'failed')),
-  idempotency_key TEXT,
-  filename TEXT,
-  accounts_created INTEGER DEFAULT 0,
-  accounts_updated INTEGER DEFAULT 0,
-  opportunities_created INTEGER DEFAULT 0,
-  opportunities_updated INTEGER DEFAULT 0,
-  total_deal_value REAL DEFAULT 0,
-  errors TEXT DEFAULT '[]',
-  warnings TEXT DEFAULT '[]',
-  column_mappings TEXT DEFAULT '{}',
-  dedup_method TEXT DEFAULT 'name',
-  imported_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-
-CREATE TABLE idempotency_keys (
-  key TEXT PRIMARY KEY,
-  response TEXT NOT NULL,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-
-CREATE TABLE cli_lock (
-  id TEXT PRIMARY KEY,
-  operation TEXT NOT NULL DEFAULT 'cli_parse',
-  status TEXT NOT NULL DEFAULT 'in_progress' CHECK(status IN ('in_progress', 'completed', 'failed')),
-  acquired_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-
--- Atomic concurrency guard: only one active CLI operation at a time (REC-002)
-CREATE UNIQUE INDEX idx_cli_lock_active ON cli_lock(operation) WHERE status = 'in_progress';
-
-CREATE TABLE access_log (
-  id TEXT PRIMARY KEY,
-  seller_id TEXT,
-  path TEXT NOT NULL,
-  timestamp TEXT NOT NULL DEFAULT (datetime('now'))
-);
-
--- updated_at for accounts and opportunities: also enforced at DAL layer (see tasks comment above).
--- No BEFORE UPDATE triggers — avoids recursive trigger hazard (REC-007).
-```
-
--- Atomic import lock: only one in_progress import per seller (REC-001)
-CREATE UNIQUE INDEX idx_import_log_active ON import_log(seller_id) WHERE status = 'in_progress';
-
--- Import idempotency key dedup (REC-003)
-CREATE UNIQUE INDEX idx_import_log_idempotency ON import_log(idempotency_key) WHERE idempotency_key IS NOT NULL;
-
-<!-- REVIEW: ANNOTATION-026 resolved — import_log.status column added for DB-based concurrent import lock. REC-001 atomicity resolved via unique partial index. -->
-<!-- REVIEW: ANNOTATION-027 resolved — ON DELETE CASCADE added to opportunities→accounts FK. -->
-
-```sql
-CREATE INDEX idx_accounts_seller ON accounts(seller_id);
-CREATE INDEX idx_opportunities_account ON opportunities(account_id);
-CREATE INDEX idx_opportunities_deal_size ON opportunities(deal_size DESC);
-CREATE INDEX idx_tasks_opportunity ON tasks(opportunity_id);
-CREATE INDEX idx_tasks_due_date ON tasks(due_date);
-CREATE INDEX idx_tasks_status ON tasks(status);
-CREATE INDEX idx_tasks_due_status ON tasks(due_date, status);
-CREATE INDEX idx_import_log_seller ON import_log(seller_id);
-CREATE INDEX idx_import_log_status ON import_log(seller_id, status);
-CREATE INDEX idx_access_log_timestamp ON access_log(timestamp);
-```
-
-<!-- REVIEW: ANNOTATION-028 partially addressed — composite index on tasks(due_date, status) added for dashboard query. Full denormalization deferred. -->
-
-## Appendix B: Navigation Structure
-
-```
-/ (redirect to /sellers)
-/sellers                                    → Seller selector grid
-/sellers/[id]                               → "Today" dashboard (REQ-006)
-/sellers/[id]/accounts                      → Account list (REQ-008)
-/sellers/[id]/accounts/[accountId]          → Opportunity list within account (REQ-009)
-/sellers/[id]/opportunities/[opportunityId] → Opportunity detail + tasks (REQ-010, REQ-011)
-/sellers/[id]/import                        → CSV import wizard (REQ-002, REQ-003)
-/sellers/[id]/export                        → Export page (REQ-013, REQ-014)
-/api/sellers/[id]/export/tasks              → Task CSV export (GET)
-/api/sellers/[id]/export/opportunities      → Opportunity CSV export (GET)
-```
-
-<!-- REVIEW: ANNOTATION-029 resolved — /opportunities/[id] changed to seller-scoped /sellers/[id]/opportunities/[opportunityId]. Seller context always derivable from URL. -->
-<!-- REVIEW: ANNOTATION-030 partially addressed — API routes for exports listed. Server actions are not URL-routed (Next.js server actions) and are inventoried in REQ-016. -->
+| # | Question | Impact | Status |
+|---|----------|--------|--------|
+| 1 | **Workflow validation:** Has anyone observed a seller's actual workflow from CSV export to deal closing? The Socratic questions about real pain points were not answered. Risk: building for perceived vs. real friction. | HIGH — could invalidate the tool's premise | OPEN |
+| 2 | **Spreadsheet sufficiency:** For 4 sellers and 107 opportunities, a Google Sheet with conditional formatting may suffice. What specific scenario makes a spreadsheet inadequate at this scale? | HIGH — determines whether this tool should exist | OPEN |
+| 3 | **Task templates (v2):** Would pre-built task templates (e.g., "Standard deal closing checklist") be valuable? | LOW — v2 feature | OPEN |
+| 4 | **Data residency:** Replit's data storage location and encryption-at-rest posture is unverified. Is legal comfortable with pipeline values and customer account names on Replit infrastructure? | MEDIUM — security/compliance | OPEN |
+| 5 | **Claude CLI on Replit:** Cold-start latency and reliability of Claude CLI subprocess execution on Replit is unmeasured. Blocking for the NLP feature (deferred from v1). | LOW (deferred) | OPEN |
+| 6 | **Re-import behavior:** When a seller re-imports an updated CSV, should the system merge/update existing records or wipe-and-replace? Current spec says upsert by name match with tasks preserved (REQ-005). If sellers expect clean replacement, a "Replace all data for this seller" option would need to be added. | MEDIUM — data integrity | OPEN |
+| 7 | **Feature priority order:** The full feature list was never prioritized by the product owner. Current v1 scope is based on the unified approach analysis, not explicit stakeholder input. | MEDIUM — scope risk | OPEN |

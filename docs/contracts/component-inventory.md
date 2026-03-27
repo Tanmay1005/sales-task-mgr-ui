@@ -1,182 +1,72 @@
-# Component Inventory
+## Component Inventory
 
-## Layout Components
+### Layout Components
 
-### SellerSelector
-- **Location:** Top navigation (persistent on every page per REQ-007)
-- **Props:** `sellers: Seller[]`, `currentSellerId: string`
-- **States:** collapsed/expanded (dropdown)
-- **Behavior:** Selecting a seller navigates to `/sellers/{id}` (Today dashboard). Current seller is visually indicated.
-- **Accessibility:** `role="listbox"`, `aria-label="Select seller"`, `aria-activedescendant` for current selection. Keyboard navigable (arrow keys, Enter to select).
+| Component | Props | States | Accessibility | Source REQ |
+|-----------|-------|--------|---------------|------------|
+| `RootLayout` | `children: ReactNode` | — | Semantic `<html>`, `<body>` | NFR-004 |
+| `NavBar` | `sellers: Seller[]`, `selectedSellerId: string \| null` | dropdown open/closed | `<nav>` landmark, `aria-label="Main navigation"`, dropdown uses `role="listbox"` with `aria-activedescendant` | REQ-007 |
+| `SellerDropdown` | `sellers: Seller[]`, `selectedId: string \| null`, `onChange: (id: string) => void` | open/closed, highlighted option | `role="listbox"`, `aria-expanded`, keyboard nav (↑↓ Enter Escape) | REQ-007 |
 
-### AppNavigation
-- **Location:** Top nav bar or sidebar
-- **Props:** `currentSellerId: string`, `currentPath: string`
-- **States:** N/A (stateless)
-- **Links:** Today dashboard, Accounts, Import, Export
-- **Accessibility:** `<nav aria-label="Main navigation">`, current page indicated with `aria-current="page"`.
+### Page Components
 
----
+| Component | Props | States | Accessibility | Source REQ |
+|-----------|-------|--------|---------------|------------|
+| `TodayDashboard` | `sellerId: string` | loading, loaded, empty | `<main>` landmark, section headings `<h2>` for Overdue / This Week / Top Deals | REQ-008, US-2 |
+| `OpportunityListPage` | `sellerId: string`, `page?: number` | loading, loaded, empty, paginating | `<table>` with `<caption>`, sortable column headers (deal_size default) | REQ-009 |
+| `OpportunityDetailPage` | `opportunityId: string` | loading, loaded, not_found | `<article>` for metadata, `<section>` for task list | REQ-010 |
+| `ImportPage` | — | idle, uploading, previewing, confirming, success, error | `aria-live="polite"` for status messages | REQ-002, REQ-006, US-1 |
+| `NotFoundPage` | — | — | `role="alert"`, link back to dashboard | REQ-010 (edge case) |
 
-## Page Components
+### Import Components
 
-### SellerGrid (`/sellers`)
-- **Props:** `sellers: Seller[]`
-- **States:** empty (no sellers — should not occur due to seeding)
-- **Behavior:** Grid of seller cards; clicking navigates to `/sellers/{id}`.
-- **Accessibility:** Cards are focusable, `role="link"`, keyboard Enter to navigate.
+| Component | Props | States | Accessibility | Source REQ |
+|-----------|-------|--------|---------------|------------|
+| `CSVUploadForm` | `onUpload: (file: File) => void` | idle, dragging, validating, error | `<input type="file" accept=".csv">`, `aria-describedby` for error, drag-drop zone with `role="button"` | REQ-002 |
+| `ImportSummary` | `summary: ImportSummaryResponse`, `onConfirm: () => void`, `onCancel: () => void` | previewing | Summary table with `<caption>`, Confirm/Cancel buttons clearly labeled | REQ-006 |
 
-### TodayDashboard (`/sellers/[id]`) — REQ-006
-- **Props:** `dashboard: Dashboard`
-- **States:** loading, empty (no tasks/opportunities), populated
-- **Sections:** OverdueTaskList, DueThisWeekTaskList, TopDealsList
-- **Accessibility:** Each section has `<h2>` landmark. Empty states use `role="status"`.
+### Dashboard Sections
 
-### OverdueTaskList
-- **Props:** `tasks: DashboardTask[]`
-- **States:** empty ("No overdue tasks")
-- **Behavior:** Tasks sorted by due_date ASC. Each row links to parent opportunity.
-- **Accessibility:** `<table>` with `<caption>`. Rows are keyboard navigable.
+| Component | Props | States | Accessibility | Source REQ |
+|-----------|-------|--------|---------------|------------|
+| `OverdueTasksSection` | `tasks: OverdueTask[]` | has_tasks, empty | Red styling via `aria-label="Overdue tasks"`, `role="alert"` if count > 0, days overdue in text | REQ-008 |
+| `ThisWeekTasksSection` | `tasks: WeekTask[]` | has_tasks, empty | `aria-label="Tasks due this week"` | REQ-008 |
+| `TopDealsSection` | `opportunities: Opportunity[]` | has_deals, empty | `<table>` with `<caption>`, links to detail pages | REQ-008 |
+| `EmptyDashboard` | `type: "no_tasks" \| "no_opportunities"` | — | Descriptive message with link to import page | REQ-008 (edge cases) |
 
-### DueThisWeekTaskList
-- **Props:** `tasks: DashboardTask[]`
-- **States:** empty ("No tasks due this week")
-- **Behavior:** Same as OverdueTaskList but for current week range.
-- **Accessibility:** Same as OverdueTaskList.
+### Opportunity Components
 
-### TopDealsList
-- **Props:** `deals: DashboardDeal[]` (max 10)
-- **States:** empty ("No opportunities imported yet")
-- **Behavior:** Shows name, account, deal_size (formatted currency), stage (badge), close_date. Each row links to opportunity detail.
-- **Accessibility:** `<table>` with column headers, `role="link"` on rows.
+| Component | Props | States | Accessibility | Source REQ |
+|-----------|-------|--------|---------------|------------|
+| `OpportunityTable` | `opportunities: Opportunity[]`, `page: number` | loaded, empty | `<table>` with `scope="col"` headers, `aria-sort="descending"` on deal_size | REQ-009 |
+| `OpportunityRow` | `opportunity: Opportunity` | default, hover | Clickable row: `role="link"` or wrapped `<a>`, null fields display "—" | REQ-009 |
+| `OpportunityMetadata` | `opportunity: Opportunity` | — | Definition list `<dl>` for field-value pairs, null fields show "—" | REQ-010 |
+| `PaginationControls` | `currentPage: number`, `hasMore: boolean`, `onLoadMore: () => void` | idle, loading | `aria-label="Pagination"`, disabled state for button | REQ-009 (100+ edge case) |
 
-### AccountListView (`/sellers/[id]/accounts`) — REQ-008
-- **Props:** `accounts: AccountSummary[]`
-- **States:** loading, empty ("No accounts found. Import a CSV to get started.")
-- **Behavior:** Sorted by total_deal_value DESC. Each row: name, opportunity count, total deal value. Click navigates to account detail.
-- **Accessibility:** Sortable table, `aria-sort` on value column.
+### Task Components
 
-### OpportunityListView (`/sellers/[id]/accounts/[id]`) — REQ-009
-- **Props:** `account: AccountDetail`
-- **States:** loading, empty
-- **Behavior:** Opportunities sorted by deal_size DESC (null → bottom), secondary sort close_date ASC. Each row: name, deal_size, stage badge, close_date, probability %, open task count.
-- **Accessibility:** Table with sort indicators. Stage displayed as colored badge with `aria-label`.
+| Component | Props | States | Accessibility | Source REQ |
+|-----------|-------|--------|---------------|------------|
+| `TaskList` | `tasks: Task[]`, `opportunityId: string` | has_tasks, empty | `<ul role="list">`, sorted: open → in_progress → completed | REQ-010 |
+| `TaskItem` | `task: Task` | viewing, editing, saving, error | Completed: `aria-label="Completed task"`, strikethrough via CSS + `<del>` | REQ-012, REQ-013 |
+| `TaskCreateForm` | `opportunityId: string` | idle, validating, submitting, error | Required field: `aria-required="true"`, inline error: `aria-describedby` | REQ-011 |
+| `InlineEditField` | `value: string`, `fieldName: string`, `onSave: (val: string) => void` | viewing, editing, saving, error | Focus trap on edit, `aria-label` describes editable field, Escape to cancel | REQ-012 |
+| `StatusDropdown` | `status: TaskStatus`, `onChange: (status: TaskStatus) => void` | open/closed | `<select>` or custom with `role="listbox"`, `aria-label="Task status"` | REQ-012, REQ-013 |
+| `CompletionToggle` | `completed: boolean`, `onToggle: () => void` | checked/unchecked, debouncing | `<input type="checkbox">` with `aria-label="Mark task as completed"` | REQ-013 |
+| `DeleteTaskButton` | `taskId: string`, `taskTitle: string`, `onDelete: () => void` | idle, confirming, deleting | `aria-label="Delete task"`, confirmation dialog uses `role="alertdialog"` | REQ-014 |
+| `ConfirmDialog` | `title: string`, `message: string`, `onConfirm: () => void`, `onCancel: () => void` | open/closed | `role="alertdialog"`, `aria-modal="true"`, focus trapped, Escape to cancel | REQ-014 |
 
-### OpportunityDetailPage (`/opportunities/[id]`) — REQ-010
-- **Props:** `opportunity: OpportunityDetail`
-- **States:** loading, empty tasks
-- **Sections:** OpportunityMetadata, TaskList, TaskCreateForm, (Week 2) TaskParseArea
-- **Accessibility:** Landmark regions for metadata and task sections.
+### Export Components
 
-### OpportunityMetadata
-- **Props:** `opportunity: OpportunityDetail` (excluding tasks)
-- **States:** N/A
-- **Behavior:** Renders all fields; empty fields show "—". Metadata JSON keys as additional rows.
-- **Accessibility:** Definition list (`<dl>`) for field-value pairs.
+| Component | Props | States | Accessibility | Source REQ |
+|-----------|-------|--------|---------------|------------|
+| `ExportButtons` | `sellerId: string` | idle, downloading | Two buttons: "Export Tasks" + "Export Opportunities", `aria-label` on each | REQ-015, REQ-016, US-6 |
 
-### TaskList — REQ-010
-- **Props:** `tasks: Task[]`
-- **States:** empty ("No tasks yet. Add one below.")
-- **Behavior:** Grouped by status (open → in_progress → completed). Completed tasks visually dimmed (opacity). Within group, sorted by due_date ASC.
-- **Accessibility:** Status groups as `<section>` with `<h3>`. Completed tasks: `aria-label` includes "completed".
+### Shared / Utility Components
 
-### TaskRow — REQ-011
-- **Props:** `task: Task`, `onUpdate: (patch) => void`, `onDelete: (id) => void`
-- **States:** viewing, editing (per field), saving, deleting
-- **Behavior:** Click field → inline edit. Blur/Enter → save. Status toggle cycles open → in_progress → completed. Delete button shows confirmation dialog.
-- **Accessibility:** Inline edit fields: `aria-label="Edit {field}"`. Status toggle: `role="button"`, `aria-label="Change status, currently {status}"`. Delete confirmation: `role="alertdialog"`.
-
-### TaskCreateForm — REQ-011
-- **Props:** `opportunityId: string`, `onCreated: (task) => void`
-- **States:** idle, validating (title empty error), submitting
-- **Fields:** title (required, `aria-required="true"`), owner (optional), due_date (optional, date picker)
-- **Accessibility:** `<form aria-label="Create new task">`. Validation error linked via `aria-describedby`.
-
-### TaskParseArea — REQ-015 (Week 2)
-- **Props:** `opportunityId: string`, `onTasksSaved: (tasks) => void`
-- **States:** idle, loading (CLI running), preview (editable table), error (fallback message)
-- **Behavior:** Textarea input → "Parse Tasks" button → loading spinner → editable preview table → "Save Tasks" button.
-- **Accessibility:** Loading: `aria-busy="true"`, `role="status"` for spinner. Preview table: editable cells with `aria-label`. Error message: `role="alert"`.
-
-### ParsedTaskPreviewTable
-- **Props:** `tasks: ParsedTaskPreview[]`, `onEdit: (index, field, value) => void`, `onSave: () => void`
-- **States:** editing, saving
-- **Behavior:** Editable table of parsed tasks. User can modify any field before saving.
-- **Accessibility:** Editable cells as `<input>` within table cells.
-
----
-
-## Import Wizard Components — REQ-002, REQ-003
-
-### ImportWizard (`/sellers/[id]/import`)
-- **Props:** `sellerId: string`
-- **States:** step1 (file drop), step2 (column mappings), step3 (preview), step4 (confirm/importing/done)
-- **Accessibility:** `role="group"`, `aria-label="Import wizard"`. Step indicator with `aria-current="step"`.
-
-### FileDropZone (Step 1)
-- **Props:** `onFileSelected: (file) => void`
-- **States:** idle, drag-over, error (file too large, wrong type)
-- **Behavior:** Drag-and-drop or file picker. Accepts only `.csv`. Rejects > 10MB before upload.
-- **Accessibility:** `role="button"`, `aria-label="Upload CSV file, drag and drop or click to browse"`. Error: `role="alert"`.
-
-### ColumnMappingTable (Step 2)
-- **Props:** `mappings: ColumnMapping[]`, `onMappingChange: (index, newMapping) => void`
-- **States:** N/A
-- **Behavior:** Shows each CSV header → mapped field. Fuzzy matches flagged with "Did you mean...?" badge. User can override mappings via dropdown.
-- **Accessibility:** Table with `aria-label` per row. Fuzzy match warnings: `role="status"`.
-
-### DataPreviewTable (Step 3)
-- **Props:** `rows: object[]` (max 5), `mappedHeaders: string[]`
-- **States:** N/A
-- **Behavior:** Read-only table of first 5 parsed rows with mapped field names as headers.
-- **Accessibility:** `<table>` with `<caption>"Preview of first 5 rows"`.
-
-### ImportConfirmButton (Step 4)
-- **Props:** `onConfirm: () => void`, `isLoading: boolean`
-- **States:** idle, loading (importing), disabled
-- **Accessibility:** `aria-busy` during import. Disabled state: `aria-disabled="true"`.
-
-### ImportSummaryDisplay — REQ-005
-- **Props:** `summary: ImportSummary`
-- **States:** success (with/without errors), all-errors
-- **Behavior:** Shows counts, total deal value (formatted currency), error rows if any.
-- **Accessibility:** Summary as `role="status"`. Errors as `<ul>` with `role="alert"` if all rows failed.
-
----
-
-## Export Components — REQ-013, REQ-014
-
-### ExportPage (`/sellers/[id]/export`)
-- **Props:** `sellerId: string`, `sellerName: string`
-- **States:** idle, downloading
-- **Behavior:** Two export buttons: "Export Tasks" and "Export Opportunities". Triggers CSV download.
-- **Accessibility:** Buttons with `aria-label` describing download content.
-
----
-
-## Shared UI Components
-
-### CurrencyDisplay
-- **Props:** `value: number | null`, `showSymbol?: boolean`
-- **Behavior:** Formats number as "$47,234,500" or plain number for CSV.
-- **Accessibility:** `aria-label` includes full number for screen readers.
-
-### StageBadge
-- **Props:** `stage: string | null`
-- **Behavior:** Colored badge/chip for opportunity stage.
-- **Accessibility:** `aria-label="Stage: {stage}"`.
-
-### EmptyState
-- **Props:** `message: string`, `actionLabel?: string`, `actionHref?: string`
-- **Behavior:** Displays message with optional CTA link.
-- **Accessibility:** `role="status"`.
-
-### ConfirmDialog
-- **Props:** `title: string`, `message: string`, `onConfirm: () => void`, `onCancel: () => void`
-- **Behavior:** Modal dialog for destructive actions (task delete).
-- **Accessibility:** `role="alertdialog"`, `aria-modal="true"`, focus trapped within dialog, Escape to cancel.
-
-### DateDisplay
-- **Props:** `date: string | null`, `format?: string`
-- **Behavior:** Renders ISO date in human-readable format. Null → "—".
-- **Accessibility:** `<time datetime="{iso}">`.
+| Component | Props | States | Accessibility | Source REQ |
+|-----------|-------|--------|---------------|------------|
+| `CurrencyDisplay` | `value: number \| null` | — | Null → "—"; otherwise "$X,XXX" formatted | REQ-009, REQ-010 |
+| `DateDisplay` | `value: string \| null` | — | Null → "—"; otherwise locale-formatted date | REQ-010 |
+| `NullPlaceholder` | — | — | Renders "—" with `aria-label="No value"` | Multiple REQs |
+| `InlineError` | `message: string` | visible/hidden | `role="alert"`, `aria-live="assertive"` | REQ-011, REQ-012 |

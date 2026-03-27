@@ -1,150 +1,53 @@
-/**
- * GET /api/export/opportunities?sellerId=xxx — Export all opportunities for a seller as CSV.
- *
- * Joins opportunities → accounts for the full row.
- * Metadata JSON keys are NOT included per REQ-014.
- * Returns a downloadable CSV file with injection prevention applied.
- */
+import { NextRequest } from 'next/server';
+import { getSellerById } from '@/lib/database/sellers';
+import { getOpportunitiesBySeller } from '@/lib/database/opportunities';
+import { generateCSV, sanitizeFilename } from '@/lib/csv/exportCSV';
+import { apiError } from '@/lib/errors';
 
-import { NextResponse } from 'next/server';
-import { getDb } from '@/lib/db/connection';
-import { createErrorResponse } from '@/lib/api/errors';
-import { buildCsv } from '@/lib/export/csv-builder';
-
-export const runtime = 'nodejs';
-
-const OPPORTUNITY_HEADERS = [
-  'Account Name',
-  'Opportunity Name',
-  'Deal Size',
-  'Currency',
-  'Stage',
-  'Close Date',
-  'Probability',
-  'Next Step',
-  'Lead Source',
-  'Type',
-  'Age',
-  'Created Date',
-  'Renewal',
-  'Fiscal Period',
-];
-
-interface OpportunityRow {
-  account_name: string;
-  name: string;
-  deal_size: number | null;
-  deal_currency: string | null;
-  stage: string | null;
-  close_date: string | null;
-  probability: number | null;
-  next_step: string | null;
-  lead_source: string | null;
-  type: string | null;
-  age: number | null;
-  created_date: string | null;
-  renewal: number | null;
-  fiscal_period: string | null;
-}
-
-function formatDate(isoStr: string | null): string {
-  if (!isoStr) return '';
-  return isoStr.slice(0, 10);
-}
-
-function sanitizeFilename(name: string): string {
-  return name.replace(/[/\\:*?"<>|]/g, '_');
-}
-
-export async function GET(request: Request): Promise<NextResponse> {
-  const url = new URL(request.url);
-  const sellerId = url.searchParams.get('sellerId');
+export async function GET(request: NextRequest) {
+  const sellerId = request.nextUrl.searchParams.get('seller_id');
 
   if (!sellerId) {
-    return NextResponse.json(
-      createErrorResponse('VALIDATION_ERROR', 'Seller ID is required'),
-      { status: 400 },
-    );
+    return apiError(400, 'missing_parameter', 'seller_id query parameter is required');
   }
 
-  try {
-    const db = getDb();
-
-    // Verify seller exists
-    const seller = db.prepare('SELECT id, name FROM sellers WHERE id = ?').get(sellerId) as
-      | { id: string; name: string }
-      | undefined;
-
-    if (!seller) {
-      return NextResponse.json(
-        createErrorResponse('NOT_FOUND', 'Seller not found'),
-        { status: 404 },
-      );
-    }
-
-    // Query all opportunities for this seller — metadata intentionally excluded (REQ-014)
-    const opportunities = db.prepare(`
-      SELECT
-        a.name AS account_name,
-        o.name,
-        o.deal_size,
-        COALESCE(o.deal_currency, 'USD') AS deal_currency,
-        o.stage,
-        o.close_date,
-        o.probability,
-        o.next_step,
-        o.lead_source,
-        o.type,
-        o.age,
-        o.created_date,
-        o.renewal,
-        o.fiscal_period
-      FROM opportunities o
-      JOIN accounts a ON o.account_id = a.id
-      WHERE a.seller_id = ?
-      ORDER BY o.deal_size DESC, a.name, o.name
-    `).all(sellerId) as OpportunityRow[];
-
-    // Build CSV rows
-    const rows = opportunities.map(o => [
-      o.account_name ?? '',
-      o.name ?? '',
-      o.deal_size,
-      o.deal_currency ?? 'USD',
-      o.stage ?? '',
-      formatDate(o.close_date),
-      o.probability,
-      o.next_step ?? '',
-      o.lead_source ?? '',
-      o.type ?? '',
-      o.age,
-      formatDate(o.created_date),
-      o.renewal === 1 ? true : o.renewal === 0 ? false : null,
-      o.fiscal_period ?? '',
-    ]);
-
-    const result = buildCsv(OPPORTUNITY_HEADERS, rows);
-
-    const today = new Date().toISOString().slice(0, 10);
-    const filename = `${sanitizeFilename(seller.name)}_opportunities_${today}.csv`;
-
-    console.log(
-      `Export: type=opportunities, sellerId=${sellerId}, rows=${result.rowCount}, ` +
-      `size=${result.sizeBytes}B, sanitizedCells=${result.sanitizedCellCount}`,
-    );
-
-    return new NextResponse(result.content, {
-      status: 200,
-      headers: {
-        'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="${filename}"`,
-      },
-    });
-  } catch (err) {
-    console.error('Opportunity export error:', err instanceof Error ? err.message : 'unknown');
-    return NextResponse.json(
-      createErrorResponse('EXPORT_FAILED', 'Failed to export opportunities. Please try again.'),
-      { status: 500 },
-    );
+  const seller = getSellerById(sellerId);
+  if (!seller) {
+    return apiError(404, 'seller_not_found', 'Seller not found');
   }
+
+  // Get all opportunities (no pagination for export)
+  const { opportunities } = getOpportunitiesBySeller(sellerId, 1, 10000);
+  const today = new Date().toISOString().split('T')[0];
+  const filename = `opportunities-${sanitizeFilename(seller.name)}-${today}.csv`;
+
+  const headers = [
+    'Account Name', 'Opportunity Name', 'Deal Size', 'Stage',
+    'Close Date', 'Probability', 'Next Step', 'Lead Source',
+    'Type', 'Age', 'Created Date',
+  ];
+
+  const rows = opportunities.map((o) => [
+    o.account_name,
+    o.name,
+    o.deal_size,
+    o.stage,
+    o.close_date,
+    o.probability,
+    o.next_step,
+    o.lead_source,
+    o.type,
+    o.age,
+    o.created_date,
+  ]);
+
+  const csv = generateCSV(headers, rows);
+
+  return new Response(csv, {
+    status: 200,
+    headers: {
+      'Content-Type': 'text/csv',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+    },
+  });
 }

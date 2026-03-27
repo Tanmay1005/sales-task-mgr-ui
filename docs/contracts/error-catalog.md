@@ -1,38 +1,51 @@
-| HTTP Status | Error Code | User-Facing Message | Triggered By | REQ |
-|---|---|---|---|---|
-| 400 | `VALIDATION_ERROR` | "The uploaded file is empty" | CSV upload with 0-byte file | REQ-002 |
-| 400 | `VALIDATION_ERROR` | "No data rows found" | CSV with headers only, no data rows | REQ-002 |
-| 400 | `VALIDATION_ERROR` | "File exceeds 10MB limit" | CSV file > 10MB | REQ-002 |
-| 400 | `VALIDATION_ERROR` | "Only .csv files are accepted" | Non-CSV file uploaded | REQ-002 |
-| 400 | `VALIDATION_ERROR` | "Could not detect column headers. Please ensure your CSV contains columns like Account Name, Opportunity Name, etc." | No row with ≥2 known keywords found | REQ-003 |
-| 400 | `VALIDATION_ERROR` | "Task title is required" | Task create/update with empty title | REQ-011 |
-| 400 | `VALIDATION_ERROR` | "Text input is required" | Empty text sent to parse-tasks | REQ-015 |
-| 400 | `VALIDATION_ERROR` | "Invalid status value. Must be one of: open, in_progress, completed" | Task update with invalid status | REQ-011 |
-| 404 | `NOT_FOUND` | "Seller not found" | Any seller-scoped endpoint with invalid ID | REQ-001 |
-| 404 | `NOT_FOUND` | "Account not found" | Account detail with invalid ID | REQ-008 |
-| 404 | `NOT_FOUND` | "Opportunity not found" | Opportunity detail or task create with invalid ID | REQ-010, REQ-011 |
-| 404 | `NOT_FOUND` | "Task not found" | Task update/delete with invalid ID | REQ-011 |
-| 500 | `IMPORT_FAILED` | "Import failed: database write error. No data was changed." | SQLite transaction failure during import | REQ-004 |
-| 500 | `PARSE_FAILED` | "Task parsing is unavailable. Please create tasks manually." | Claude CLI not installed or not authenticated | REQ-015 |
-| 500 | `PARSE_FAILED` | "Task parsing timed out. Please create tasks manually." | Claude CLI execution exceeds 30s timeout | REQ-015 |
-| 500 | `EXPORT_FAILED` | "Failed to generate CSV export" | Error during CSV file generation | REQ-013, REQ-014 |
-| 500 | `INTERNAL_ERROR` | "An unexpected error occurred. Please try again." | Catch-all for unhandled server errors | REQ-016 |
+### Error Catalog
 
-### Success Response Shapes (Mutating Endpoints)
+All errors conform to REQ-018 canonical shape: `{"error": "<code>", "message": "<message>"}`
 
-| Endpoint | Method | Status | Response Shape |
-|---|---|---|---|
-| `/sellers/{id}/import/confirm` | POST | 201 | `ImportSummary { accountsCreated, accountsUpdated, opportunitiesCreated, opportunitiesUpdated, totalDealValue, errors[] }` |
-| `/opportunities/{id}/tasks` | POST | 201 | `Task { id, title, description, owner, due_date, status, opportunity_id, created_at, updated_at }` |
-| `/tasks/{id}` | PATCH | 200 | `Task { id, title, description, owner, due_date, status, opportunity_id, created_at, updated_at }` |
-| `/tasks/{id}` | DELETE | 200 | `{ deleted: true }` |
+#### Client Errors (4xx)
 
-<!-- ALIGNMENT CHECK: Error codes ↔ Endpoints
-  VALIDATION_ERROR → used in POST .../import/upload, POST .../import/confirm, POST .../tasks, PATCH /tasks/{id}, POST .../parse-tasks ✓
-  NOT_FOUND → used in all {id}-parameterized endpoints ✓
-  IMPORT_FAILED → used in POST .../import/confirm ✓
-  PARSE_FAILED → used in POST .../parse-tasks ✓
-  EXPORT_FAILED → used in GET .../export/tasks, GET .../export/opportunities ✓
-  INTERNAL_ERROR → used as catch-all across all endpoints ✓
-  All error codes appear in at least one endpoint's error responses. ✓
--->
+| HTTP Status | Error Code | Message | Source REQ | Endpoint(s) |
+|-------------|-----------|---------|------------|-------------|
+| 400 | `invalid_file_type` | Only .csv files are accepted | REQ-002 | `POST /api/import` |
+| 400 | `empty_file` | The uploaded file contains no data | REQ-002 | `POST /api/import` |
+| 400 | `no_data_rows` | No data rows found after header detection | REQ-002 | `POST /api/import` |
+| 400 | `no_header_found` | Could not detect a header row in the CSV | REQ-003 | `POST /api/import` |
+| 400 | `no_valid_rows` | No valid data rows could be parsed from the CSV | REQ-005 | `POST /api/import` |
+| 400 | `missing_owner_column` | CSV does not contain an Opportunity Owner column. Please select a seller manually. | REQ-004 | `POST /api/import` |
+| 400 | `validation_error` | Title is required | REQ-011 | Task creation (Server Action) |
+| 400 | `validation_error` | Title must be 500 characters or fewer | REQ-011 | Task creation (Server Action) |
+| 400 | `validation_error` | Title cannot be blank | REQ-011 | Task creation (Server Action) |
+| 400 | `validation_error` | Invalid status value | REQ-011 | Task creation/edit (Server Action) |
+| 400 | `missing_parameter` | seller_id query parameter is required | REQ-015, REQ-016 | `GET /api/export/tasks`, `GET /api/export/opportunities` |
+| 404 | `seller_not_found` | Seller not found | REQ-007 | `GET /api/export/tasks`, `GET /api/export/opportunities` |
+| 404 | `opportunity_not_found` | Opportunity not found | REQ-010 | Opportunity detail page |
+| 404 | `task_not_found` | Task not found | REQ-012, REQ-014 | Task edit/delete (Server Action) |
+| 413 | `file_too_large` | File must be under 10MB | REQ-002 | `POST /api/import` |
+
+<!-- NOTE: REQ-019 mentions a 429 status for rate limiting but no specific rate limit values are defined in the spec. Including for completeness per REQ-018. -->
+| 429 | `rate_limited` | Too many requests. Please try again later. | REQ-018 | All `/api/*` routes |
+
+#### Server Errors (5xx)
+
+| HTTP Status | Error Code | Message | Source REQ | Endpoint(s) |
+|-------------|-----------|---------|------------|-------------|
+| 500 | `internal_error` | An unexpected error occurred | REQ-018 | All endpoints |
+| 503 | `database_busy` | Database is busy. Please try again. | REQ-005 | `POST /api/import` |
+
+#### Conflict / Integrity Errors
+
+| HTTP Status | Error Code | Message | Source REQ | Endpoint(s) |
+|-------------|-----------|---------|------------|-------------|
+| 409 | `opportunity_has_tasks` | Cannot delete opportunity with existing tasks | NFR-005 | Opportunity deletion (if implemented) |
+
+#### Success Response Shapes (Mutating Endpoints)
+
+| Endpoint | Method | HTTP Status | Response Shape |
+|----------|--------|-------------|----------------|
+| `/api/import` | POST | 200 | `{"accounts": N, "opportunities": N, "sellers": N, "total_pipeline_value": N}` |
+| Task creation | Server Action | N/A (revalidatePath) | Returns `Task` object or `ErrorResponse` |
+| Task edit | Server Action | N/A (revalidatePath) | Returns updated `Task` object or `ErrorResponse` |
+| Task deletion | Server Action | N/A (revalidatePath) | Returns `{"deleted": true}` or `ErrorResponse` (idempotent — REQ-014) |
+| Task completion toggle | Server Action | N/A (revalidatePath) | Returns updated `Task` object or `ErrorResponse` |
+| `/api/export/tasks` | GET | 200 | `text/csv` file download |
+| `/api/export/opportunities` | GET | 200 | `text/csv` file download |

@@ -1,65 +1,34 @@
 import { redirect } from 'next/navigation';
-import { getAllSellers } from '@/lib/db/sellers';
-import { tokens } from '@/lib/design-tokens';
+import { hasSellers, getAllSellers } from '@/lib/database/sellers';
+import Link from 'next/link';
 
-/**
- * Root page — redirects to the first seller's dashboard.
- * Cold-start guard: if no sellers, redirect to /import with console warning.
- */
-export default function RootPage() {
-  const sellers = getAllSellers();
+export const dynamic = 'force-dynamic';
 
-  if (sellers.length > 0) {
-    redirect(`/sellers/${sellers[0].id}/dashboard`);
+export default function HomePage() {
+  const hasData = hasSellers();
+
+  if (hasData) {
+    const sellers = getAllSellers();
+    redirect(`/sellers/${sellers[0].id}`);
   }
 
-  // Cold-start: no sellers in DB
-  console.warn('[sales-task-mgr] No sellers found. Run: npx tsx scripts/seed-demo.ts');
-
   return (
-    <div style={{
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: 'center',
-      minHeight: '100vh',
-      padding: tokens.spacing['2xl'],
-      textAlign: 'center',
-    }}>
-      <div style={{
-        fontSize: '3rem',
-        marginBottom: tokens.spacing.lg,
-      }}>
-        📊
+    <main className="flex min-h-screen flex-col items-center justify-center p-8">
+      <div className="text-center">
+        <h1 className="text-3xl font-bold text-gray-900">Sales Task Manager</h1>
+        <p className="mt-3 text-gray-600">
+          Import your Salesforce CSV export to get started.
+        </p>
+        <Link
+          href="/import"
+          className="mt-6 inline-flex items-center gap-2 rounded-md bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 transition-colors"
+        >
+          <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+          </svg>
+          Import CSV
+        </Link>
       </div>
-      <h1 style={{
-        ...tokens.typography.pageTitle,
-        color: tokens.colors.gray[900],
-        marginBottom: tokens.spacing.sm,
-      }}>
-        Welcome to Sales Task Manager
-      </h1>
-      <p style={{
-        color: tokens.colors.gray[500],
-        marginBottom: tokens.spacing.xl,
-        maxWidth: '400px',
-        ...tokens.typography.body,
-      }}>
-        No data yet. Import a Salesforce CSV to get started, or run the demo seed script.
-      </p>
-      <a
-        href="/import"
-        className="btn btn-primary focus-ring"
-      >
-        Import CSV →
-      </a>
-      <p style={{
-        ...tokens.typography.caption,
-        color: tokens.colors.gray[400],
-        marginTop: tokens.spacing.xl,
-      }}>
-        Or run: <code style={{ backgroundColor: tokens.colors.gray[100], padding: '0.125rem 0.375rem', borderRadius: tokens.radii.sm }}>npx tsx scripts/seed-demo.ts</code>
-      </p>
-    </div>
+    </main>
   );
 }

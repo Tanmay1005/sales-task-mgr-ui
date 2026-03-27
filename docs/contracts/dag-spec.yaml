@@ -1,1 +1,104 @@
-The spec does not describe any pipeline stages, batch processing DAGs, or scheduled workflows. All operations are user-initiated synchronous flows (CSV import, task CRUD, export). The Claude CLI invocation is a synchronous subprocess, not a pipeline stage.
+# DAG Spec — Sales Task Management Tool
+# This application has no background pipeline/ETL. The only DAG-like flow is the
+# CSV import pipeline, which is synchronous and user-triggered.
+
+dag:
+  name: csv-import-pipeline
+  description: >
+    Synchronous CSV import flow triggered by user file upload.
+    All stages execute in a single HTTP request lifecycle.
+  trigger: user_upload  # POST /api/import
+
+  stages:
+    - id: upload-validate
+      name: File Upload & Validation
+      description: Validate file type (.csv), size (≤10MB), non-empty
+      source_reqs: [REQ-002]
+      dependencies: []
+      retry_policy:
+        max_retries: 0  # User must re-upload
+      sla:
+        max_duration_ms: 500
+      outputs: [raw_csv_buffer]
+      error_codes: [invalid_file_type, file_too_large, empty_file]
+
+    - id: parse-headers
+      name: Header Detection & Column Mapping
+      description: >
+        Scan rows top-to-bottom for header row (≥3 known keywords).
+        Map columns to entity fields via hardcoded mapping table.
+        Strip metadata preamble rows.
+      source_reqs: [REQ-003]
+      dependencies: [upload-validate]
+      retry_policy:
+        max_retries: 0
+      sla:
+        max_duration_ms: 1000
+      outputs: [mapped_rows, column_mapping]
+      error_codes: [no_header_found, no_data_rows]
+
+    - id: parse-values
+      name: Value Parsing & Type Coercion
+      description: >
+        Parse currency (strip $, commas → float), percentages (strip % → 0-1),
+        dates (flexible formats), booleans (Yes/True/1 → true).
+        Unparseable values → null.
+      source_reqs: [REQ-003]
+      dependencies: [parse-headers]
+      retry_policy:
+        max_retries: 0
+      sla:
+        max_duration_ms: 1000
+      outputs: [typed_rows]
+      error_codes: [no_valid_rows]
+
+    - id: detect-sellers
+      name: Seller Auto-Detection
+      description: >
+        Match Opportunity Owner to existing sellers (case-insensitive, trimmed).
+        Create new sellers for unrecognized names.
+        Empty owner → "Unassigned" seller.
+      source_reqs: [REQ-004]
+      dependencies: [parse-values]
+      retry_policy:
+        max_retries: 0
+      sla:
+        max_duration_ms: 200
+      outputs: [seller_mappings]
+      error_codes: [missing_owner_column]
+
+    - id: preview-summary
+      name: Import Summary Generation
+      description: >
+        Generate summary: seller count, account count, opportunity count,
+        total pipeline value. Return to client for confirmation.
+      source_reqs: [REQ-006]
+      dependencies: [detect-sellers]
+      retry_policy:
+        max_retries: 0
+      sla:
+        max_duration_ms: 100
+      outputs: [import_summary]
+      error_codes: []
+
+    - id: persist
+      name: Transactional Persistence
+      description: >
+        On user confirmation: BEGIN IMMEDIATE transaction.
+        Upsert accounts (by name+seller), upsert opportunities (by name+account).
+        On SQLITE_BUSY: retry once after 100ms.
+        All-or-nothing rollback on failure.
+      source_reqs: [REQ-005]
+      dependencies: [preview-summary]  # Requires user confirmation
+      retry_policy:
+        max_retries: 1
+        retry_delay_ms: 100
+        retryable_errors: [SQLITE_BUSY]
+      sla:
+        max_duration_ms: 3000  # NFR-001: <3s for 107 rows
+      outputs: [persisted_counts]
+      error_codes: [database_busy, no_valid_rows]
+
+  total_sla:
+    max_duration_ms: 3000  # NFR-001: CSV import end-to-end
+    description: "107 rows including parsing and persistence"

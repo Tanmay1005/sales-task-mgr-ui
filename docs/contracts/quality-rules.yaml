@@ -1,140 +1,216 @@
-# Data Quality Rules — Sales Task Manager
-# Applied during CSV import (REQ-003, REQ-004) and task CRUD (REQ-011)
+# Data Quality Rules — Sales Task Management Tool
+# Rules enforced at application layer (Zod + SQLite constraints)
 
 tables:
   sellers:
     rules:
-      - column: name
-        rule: completeness
-        description: "Name must not be null or empty"
-        enforcement: reject_row
-        severity: critical
-        req: REQ-001
+      - column: id
+        rule: uniqueness
+        type: PRIMARY KEY constraint
+        enforcement: database
+        source_req: REQ-001
+
       - column: name
         rule: uniqueness
-        description: "Name must be unique (case-insensitive, trimmed)"
-        enforcement: upsert_match
-        severity: critical
-        req: REQ-001
+        type: UNIQUE constraint
+        enforcement: database
+        source_req: REQ-001
+        note: Normalized (trimmed, single spaces) before insert per REQ-004
+
       - column: name
-        rule: consistency
-        description: "Trim whitespace before matching"
-        enforcement: auto_transform
-        severity: low
-        req: REQ-001
+        rule: completeness
+        type: NOT NULL
+        enforcement: database
+        source_req: REQ-001
 
   accounts:
     rules:
+      - column: id
+        rule: uniqueness
+        type: PRIMARY KEY constraint
+        enforcement: database
+
+      - column: seller_id
+        rule: referential_integrity
+        type: FOREIGN KEY → sellers(id)
+        enforcement: database (PRAGMA foreign_keys = ON)
+        source_req: NFR-005
+
       - column: name
         rule: completeness
-        description: "Account name must not be null or empty"
-        enforcement: reject_row
-        severity: critical
-        req: REQ-004
-      - column: "(name, seller_id)"
+        type: NOT NULL
+        enforcement: database
+        source_req: REQ-003
+
+      - column: "[name, seller_id]"
         rule: uniqueness
-        description: "Account name must be unique per seller (case-insensitive)"
-        enforcement: upsert_match
-        severity: critical
-        req: REQ-004
+        type: UNIQUE(name, seller_id) — composite
+        enforcement: database
+        source_req: REQ-005
+        note: Enables upsert on re-import
 
   opportunities:
     rules:
+      - column: id
+        rule: uniqueness
+        type: PRIMARY KEY constraint
+        enforcement: database
+
+      - column: account_id
+        rule: referential_integrity
+        type: FOREIGN KEY → accounts(id)
+        enforcement: database
+        source_req: NFR-005
+
       - column: name
         rule: completeness
-        description: "Opportunity name must not be null or empty"
-        enforcement: skip_row_add_to_errors
-        severity: critical
-        req: REQ-004
-      - column: "(name, account_id)"
+        type: NOT NULL
+        enforcement: database
+        source_req: REQ-003
+
+      - column: "[name, account_id]"
         rule: uniqueness
-        description: "Opportunity name must be unique per account"
-        enforcement: upsert_overwrite
-        severity: critical
-        req: REQ-004
+        type: UNIQUE(name, account_id) — composite
+        enforcement: database
+        source_req: REQ-005
+
       - column: deal_size
         rule: validity
-        description: "Must be a number after stripping currency symbols/commas. Non-numeric values (e.g., 'TBD') → null."
-        enforcement: coerce_to_null
-        severity: low
-        req: REQ-003
+        type: "Must be numeric (REAL) or null. Non-numeric after currency stripping → null."
+        enforcement: application (REQ-003 parse rules)
+        source_req: REQ-003
+
       - column: probability
         rule: validity
-        description: "Must be a number 0–1 after stripping % and dividing by 100"
-        enforcement: coerce_to_null
-        severity: low
-        req: REQ-003
+        type: "Must be 0-1 float or null. Percentage stripped and divided by 100."
+        enforcement: application (REQ-003 parse rules)
+        source_req: REQ-003
+
       - column: close_date
         rule: validity
-        description: "Must parse to a valid date (M/D/YYYY, MM/DD/YYYY, YYYY-MM-DD, D-Mon-YYYY). Invalid → null."
-        enforcement: coerce_to_null
-        severity: low
-        req: REQ-003
+        type: "ISO 8601 date string or null. Flexible parsing (M/D/YYYY, YYYY-MM-DD, etc.)."
+        enforcement: application (REQ-003 parse rules)
+        source_req: REQ-003
+
       - column: renewal
         rule: validity
-        description: "Must be boolean-coercible (Yes/True/1 → true, No/False/0/empty → false)"
-        enforcement: coerce_to_false
-        severity: low
-        req: REQ-003
+        type: "Integer 0 or 1 (boolean). Yes/True/1 → 1; everything else → 0."
+        enforcement: application (REQ-003 parse rules)
+        source_req: REQ-003
+
       - column: metadata
         rule: validity
-        description: "Must be valid JSON object"
-        enforcement: default_empty_object
-        severity: low
-        req: REQ-003
+        type: "Valid JSON string or null. Contains unrecognized CSV columns."
+        enforcement: application (JSON.stringify)
+        source_req: REQ-003
 
   tasks:
     rules:
+      - column: id
+        rule: uniqueness
+        type: PRIMARY KEY constraint
+        enforcement: database
+
+      - column: opportunity_id
+        rule: referential_integrity
+        type: FOREIGN KEY → opportunities(id)
+        enforcement: database
+        source_req: NFR-005
+        note: "No cascading deletes — deleting opportunity with tasks returns error"
+
       - column: title
         rule: completeness
-        description: "Title must not be null or empty"
-        enforcement: reject_with_validation_error
-        severity: critical
-        req: REQ-011
+        type: NOT NULL, 1-500 characters, whitespace-only rejected
+        enforcement: application (Zod schema) + database (NOT NULL)
+        source_req: REQ-011
+
+      - column: title
+        rule: validity
+        type: "Max 500 characters. Whitespace-only strings rejected."
+        enforcement: application (Zod schema)
+        source_req: REQ-011
+
       - column: status
         rule: validity
-        description: "Must be one of: open, in_progress, completed"
-        enforcement: reject_with_validation_error
-        severity: critical
-        req: REQ-011
-      - column: opportunity_id
-        rule: consistency
-        description: "Must reference an existing opportunity"
-        enforcement: reject_with_not_found
-        severity: critical
-        req: REQ-011
+        type: "CHECK(status IN ('open', 'in_progress', 'completed'))"
+        enforcement: database (CHECK constraint) + application (Zod enum)
+        source_req: REQ-011
 
-  import_log:
+      - column: owner
+        rule: validity
+        type: "Max 200 characters or null"
+        enforcement: application (Zod schema)
+        source_req: REQ-011
+
+      - column: created_at
+        rule: completeness
+        type: NOT NULL, ISO 8601 UTC datetime
+        enforcement: database + application
+        source_req: REQ-011
+
+      - column: updated_at
+        rule: completeness
+        type: NOT NULL, ISO 8601 UTC datetime, updated on every edit
+        enforcement: database + application
+        source_req: REQ-012
+
+  page_views:
     rules:
+      - column: id
+        rule: uniqueness
+        type: PRIMARY KEY constraint
+        enforcement: database
+
       - column: seller_id
-        rule: consistency
-        description: "Must reference an existing seller"
-        enforcement: foreign_key_constraint
-        severity: critical
-        req: REQ-005
-      - column: errors
-        rule: validity
-        description: "Must be valid JSON array"
-        enforcement: default_empty_array
-        severity: low
-        req: REQ-005
-      - column: column_mappings
-        rule: validity
-        description: "Must be valid JSON object"
-        enforcement: default_empty_object
-        severity: low
-        req: REQ-003
+        rule: referential_integrity
+        type: "FOREIGN KEY → sellers(id), nullable (landing page without seller)"
+        enforcement: database
+        source_req: REQ-017
 
-# Cross-table quality rules
-cross_table:
-  - rule: referential_integrity
-    description: "No orphaned accounts after re-import (accounts without opportunities are allowed per REQ-008)"
-    tables: [accounts, opportunities]
-    enforcement: informational
-    severity: low
+      - column: page
+        rule: completeness
+        type: NOT NULL
+        enforcement: database
+        source_req: REQ-017
 
-  - rule: transactional_consistency
-    description: "CSV import is all-or-nothing per transaction (REQ-004, NFR-007)"
-    tables: [accounts, opportunities, import_log]
-    enforcement: sqlite_transaction_rollback
-    severity: critical
+      - column: viewed_at
+        rule: completeness
+        type: NOT NULL, ISO 8601 datetime
+        enforcement: database
+        source_req: REQ-017
+
+  meta:
+    rules:
+      - column: key
+        rule: uniqueness
+        type: PRIMARY KEY constraint
+        enforcement: database
+        source_req: NFR-002
+
+      - column: value
+        rule: completeness
+        type: NOT NULL
+        enforcement: database
+        source_req: NFR-002
+
+# Cross-table consistency rules
+cross_table_rules:
+  - rule: "Every opportunity must belong to a valid account"
+    type: referential_integrity
+    enforcement: FOREIGN KEY (opportunity.account_id → accounts.id)
+    source_req: NFR-005
+
+  - rule: "Every account must belong to a valid seller"
+    type: referential_integrity
+    enforcement: FOREIGN KEY (account.seller_id → sellers.id)
+    source_req: NFR-005
+
+  - rule: "Every task must belong to a valid opportunity"
+    type: referential_integrity
+    enforcement: FOREIGN KEY (task.opportunity_id → opportunities.id)
+    source_req: NFR-005
+
+  - rule: "Cannot delete opportunity that has tasks"
+    type: consistency
+    enforcement: application (check task count before delete)
+    source_req: NFR-005

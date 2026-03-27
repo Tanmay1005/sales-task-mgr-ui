@@ -1,98 +1,110 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Sales Task Manager — Data Lineage",
-  "description": "Data lineage from Salesforce CSV export through transformation to SQLite consumption layer",
-  "sources": [
-    {
-      "id": "salesforce-csv",
-      "name": "Salesforce CSV Export",
-      "type": "file",
-      "format": "CSV (UTF-8, up to 10MB)",
-      "owner": "Seller (manual export from Salesforce)",
-      "frequency": "Ad-hoc (assumption A5: periodic re-imports)",
-      "knownHeaders": [
-        "Account Name", "Opportunity Name", "Opportunity Owner",
-        "Total Opportunity Amount (converted)", "TCV", "Amount",
-        "Stage", "Close Date", "Probability (%)", "Next Step",
-        "Lead Source", "Type", "Age (Days)", "Created Date",
-        "Renewal", "Fiscal Period"
-      ],
-      "sampleFile": "./sample-data.csv",
-      "sampleShape": "107 data rows, 14 metadata preamble rows, 3 sellers"
-    }
-  ],
-  "transformations": [
-    {
-      "id": "t1-header-detection",
-      "name": "Header Detection",
-      "description": "Scan rows top-to-bottom until finding row with ≥2 known keywords. Rows above are preamble — skipped.",
-      "input": "salesforce-csv",
-      "output": "detected-headers",
-      "req": "REQ-003"
-    },
-    {
-      "id": "t2-column-mapping",
-      "name": "Column Mapping",
-      "description": "Exact match against known Salesforce headers, then fuzzy fallback (Week 2). Unmapped columns → metadata JSON.",
-      "input": "detected-headers",
-      "output": "mapped-columns",
-      "req": "REQ-003"
-    },
-    {
-      "id": "t3-value-parsing",
-      "name": "Value Parsing",
-      "description": "Currency: strip symbols/commas → number. Percentage: strip % / 100 → 0–1. Dates: flexible parse → ISO 8601. Boolean: Yes/True/1 → true.",
-      "input": "mapped-columns",
-      "output": "parsed-rows",
-      "req": "REQ-003"
-    },
-    {
-      "id": "t4-seller-resolution",
-      "name": "Seller Resolution",
-      "description": "Match Opportunity Owner (case-insensitive, trimmed) to sellers table. Auto-create if unrecognized. Empty owner → prompt user for default seller.",
-      "input": "parsed-rows",
-      "output": "seller-linked-rows",
-      "req": "REQ-001"
-    },
-    {
-      "id": "t5-upsert",
-      "name": "Account & Opportunity Upsert",
-      "description": "Deduplicate by name match (case-insensitive). Accounts by (name, seller_id). Opportunities by (name, account_id). Single SQLite transaction.",
-      "input": "seller-linked-rows",
-      "output": ["accounts", "opportunities"],
-      "req": "REQ-004"
-    }
-  ],
-  "consumptionLayers": [
-    {
-      "id": "sqlite-sellers",
-      "table": "sellers",
-      "consumers": ["SellerSelector (REQ-007)", "Dashboard (REQ-006)"],
-      "lineage": ["salesforce-csv → t4-seller-resolution → sellers"]
-    },
-    {
-      "id": "sqlite-accounts",
-      "table": "accounts",
-      "consumers": ["AccountListView (REQ-008)", "CSV Export (REQ-014)"],
-      "lineage": ["salesforce-csv → t1→t2→t3→t4→t5 → accounts"]
-    },
-    {
-      "id": "sqlite-opportunities",
-      "table": "opportunities",
-      "consumers": ["OpportunityListView (REQ-009)", "OpportunityDetail (REQ-010)", "Dashboard top deals (REQ-006)", "CSV Export (REQ-014)"],
-      "lineage": ["salesforce-csv → t1→t2→t3→t4→t5 → opportunities"]
-    },
-    {
-      "id": "sqlite-tasks",
-      "table": "tasks",
-      "consumers": ["TaskList (REQ-010)", "Dashboard overdue/due-this-week (REQ-006)", "CSV Export (REQ-013)"],
-      "lineage": ["Manual CRUD (REQ-011) or Claude CLI parse (REQ-015) → tasks"]
-    },
-    {
-      "id": "sqlite-import-log",
-      "table": "import_log",
-      "consumers": ["ImportSummary (REQ-005)", "Success metrics (CSV re-imports per month)"],
-      "lineage": ["salesforce-csv → t5 → import_log"]
-    }
-  ]
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "description": "Data lineage from Salesforce CSV export through import pipeline to SQLite tables and export outputs.",
+  "lineage": {
+    "sources": [
+      {
+        "id": "salesforce-csv",
+        "type": "file_upload",
+        "format": "CSV",
+        "description": "Salesforce pipeline export (known format, ~107 rows, 14 metadata preamble rows)",
+        "schema_ref": "REQ-003 column mapping table",
+        "refresh_method": "manual_upload",
+        "assumptions": ["CSV format is stable (Assumption #1)", "Single known format (Assumption #4)"]
+      }
+    ],
+    "transformations": [
+      {
+        "id": "header-detection",
+        "source": "salesforce-csv",
+        "description": "Scan for header row with ≥3 known keywords, discard preamble rows",
+        "source_req": "REQ-003",
+        "logic": "case-insensitive keyword matching against hardcoded mapping table"
+      },
+      {
+        "id": "column-mapping",
+        "source": "header-detection",
+        "description": "Map CSV columns to entity fields; unrecognized columns → metadata JSON",
+        "source_req": "REQ-003",
+        "logic": "hardcoded pattern matching (14 known column patterns)"
+      },
+      {
+        "id": "value-parsing",
+        "source": "column-mapping",
+        "description": "Type coercion: currency strip → float, percentage → 0-1, date → ISO, boolean → 0/1",
+        "source_req": "REQ-003",
+        "logic": "strip $,£,EUR,commas; strip %; flexible date parse (M/D/YYYY, YYYY-MM-DD, etc.); Yes/True/1 → true"
+      },
+      {
+        "id": "seller-detection",
+        "source": "value-parsing",
+        "description": "Match Opportunity Owner to sellers table; create new sellers for unrecognized names",
+        "source_req": "REQ-004",
+        "logic": "case-insensitive trimmed name match; empty → 'Unassigned'"
+      },
+      {
+        "id": "upsert-persist",
+        "source": "seller-detection",
+        "targets": ["sellers", "accounts", "opportunities"],
+        "description": "Transactional upsert: accounts by (name+seller), opportunities by (name+account)",
+        "source_req": "REQ-005",
+        "logic": "BEGIN IMMEDIATE; INSERT OR REPLACE; all-or-nothing"
+      }
+    ],
+    "storage": [
+      {
+        "id": "sellers",
+        "type": "sqlite_table",
+        "table": "sellers",
+        "populated_by": ["seed (REQ-001)", "seller-detection (REQ-004)"],
+        "consumed_by": ["nav-dropdown (REQ-007)", "dashboard (REQ-008)", "exports (REQ-015, REQ-016)"]
+      },
+      {
+        "id": "accounts",
+        "type": "sqlite_table",
+        "table": "accounts",
+        "populated_by": ["upsert-persist (REQ-005)"],
+        "consumed_by": ["opportunity-list (REQ-009)", "exports (REQ-015, REQ-016)"]
+      },
+      {
+        "id": "opportunities",
+        "type": "sqlite_table",
+        "table": "opportunities",
+        "populated_by": ["upsert-persist (REQ-005)"],
+        "consumed_by": ["dashboard (REQ-008)", "opportunity-list (REQ-009)", "detail (REQ-010)", "exports (REQ-015, REQ-016)"]
+      },
+      {
+        "id": "tasks",
+        "type": "sqlite_table",
+        "table": "tasks",
+        "populated_by": ["manual-create (REQ-011)"],
+        "consumed_by": ["dashboard (REQ-008)", "detail (REQ-010)", "export-tasks (REQ-015)"]
+      },
+      {
+        "id": "page_views",
+        "type": "sqlite_table",
+        "table": "page_views",
+        "populated_by": ["server-side-logging (REQ-017)"],
+        "consumed_by": ["adoption-metrics (Success Metrics)"]
+      }
+    ],
+    "outputs": [
+      {
+        "id": "export-tasks-csv",
+        "type": "file_download",
+        "format": "CSV (RFC 4180)",
+        "source_tables": ["tasks", "opportunities", "accounts"],
+        "source_req": "REQ-015",
+        "columns": ["Account Name", "Opportunity Name", "Deal Size", "Task Title", "Owner", "Due Date", "Status", "Created At"]
+      },
+      {
+        "id": "export-opportunities-csv",
+        "type": "file_download",
+        "format": "CSV (RFC 4180)",
+        "source_tables": ["opportunities", "accounts"],
+        "source_req": "REQ-016",
+        "columns": ["Account Name", "Opportunity Name", "Deal Size", "Stage", "Close Date", "Probability", "Next Step", "Lead Source", "Type", "Age", "Created Date"]
+      }
+    ]
+  }
 }

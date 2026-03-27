@@ -1,6 +1,6 @@
 # Implement — Agent Runbook
 
-> Auto-generated: 2026-03-19T18:40:38.125Z
+> Auto-generated: 2026-03-23T22:15:06.352Z
 
 ## Source of Truth
 
@@ -20,21 +20,22 @@
 6. Do not refactor code outside the current task scope
 7. Commit after each completed task with a descriptive message
 
+## Code Quality Rules
+
+- Use Tailwind CSS utility classes for all styling. **No inline styles.**
+- Every interactive element needs hover/focus/active states
+- Use project routing for navigation — no raw anchor tags for internal links
+- Components organized per directory structure in CLAUDE.md
+- Shared UI primitives (buttons, badges, inputs) must be reusable components, not copy-pasted
+
 ## Tech Stack
 
-- **Runtime:** Node.js
-- **Frontend:** (TBD — likely React or vanilla JS)
-- **Backend:** Express.js
-- **Database:** SQLite with WAL mode (`better-sqlite3` or `sql.js` fallback)
-- **CSV Parsing:** Papa Parse
-- **NLP (v2):** Claude CLI subprocess
-- **Deployment:** Replit (private)
+Next.js 14+ (App Router), better-sqlite3 (SQLite), PapaParse (CSV parsing), Zod (validation), Tailwind CSS 3+, json2csv (CSV export)
 
 ## Commands
 
 ```bash
 npm install    # Install dependencies
 npm run build  # Build project
-npm test       # Run tests
 npm run lint   # Check code quality
 ```
