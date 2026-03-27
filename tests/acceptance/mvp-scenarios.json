@@ -1,0 +1,923 @@
+{
+  "scenarios": [
+    {
+      "id": "E2E-001",
+      "category": "e2e",
+      "critical": true,
+      "scenario": "Upload a valid Salesforce CSV file and see import summary before confirming",
+      "acceptance": "User uploads CSV, sees summary (seller count, account count, opportunity count, total pipeline value), confirms, and is redirected to Today dashboard",
+      "customerWords": "I can upload a `.csv` file from the browser",
+      "sourceSection": "US-1: Import Salesforce Data",
+      "dependsOn": []
+    },
+    {
+      "id": "E2E-002",
+      "category": "e2e",
+      "critical": true,
+      "scenario": "First-run experience shows empty state with import CTA, sellers created only after CSV import",
+      "acceptance": "On first run, app shows full-page empty state with 'Add data' CTA. After CSV import, sellers table is populated from Opportunity Owner column. Redirect to first seller's dashboard alphabetically",
+      "customerWords": "The app starts with zero sellers and zero data. Sellers are created automatically during CSV import",
+      "sourceSection": "REQ-001: Seller Auto-Creation from CSV (No Seed Data)",
+      "dependsOn": []
+    },
+    {
+      "id": "E2E-003",
+      "category": "e2e",
+      "critical": true,
+      "scenario": "Today dashboard displays four sections with correct task categorization and top deals",
+      "acceptance": "Dashboard shows overdue tasks styled red, tasks due this week, unscheduled tasks with 'No due date' label, and top 5 opportunities by deal_size descending. Each item links to opportunity detail page",
+      "customerWords": "I see: overdue tasks (red), tasks due this week, unscheduled tasks (no due date), and top 5 deals by value",
+      "sourceSection": "US-2: View Prioritized Deals",
+      "dependsOn": [
+        "E2E-001"
+      ]
+    },
+    {
+      "id": "E2E-004",
+      "category": "e2e",
+      "critical": true,
+      "scenario": "Create a task on an opportunity detail page with required and optional fields",
+      "acceptance": "Task created with title (required), optional owner/due_date/status. Task appears immediately in task list. Missing optional fields displayed as '—'",
+      "customerWords": "From the opportunity detail page, I can add a task with title (required), owner, due date, and status",
+      "sourceSection": "US-3: Create Tasks Against an Opportunity",
+      "dependsOn": [
+        "E2E-001"
+      ]
+    },
+    {
+      "id": "E2E-005",
+      "category": "e2e",
+      "critical": true,
+      "scenario": "Edit a task field inline, save on blur/Enter, revert on Escape",
+      "acceptance": "Clicking a task field transforms it to input. Enter/blur saves only if value changed. Escape reverts. updated_at timestamp updates on edit",
+      "customerWords": "I can edit any task field inline",
+      "sourceSection": "US-4: Manage Existing Tasks",
+      "dependsOn": [
+        "E2E-004"
+      ]
+    },
+    {
+      "id": "E2E-006",
+      "category": "e2e",
+      "critical": true,
+      "scenario": "Toggle task completion status and verify visual distinction",
+      "acceptance": "Toggling marks task as completed with strikethrough/muted styling. Completed tasks remain visible, sorted to bottom. Toggling back restores normal styling",
+      "customerWords": "Completed tasks render with strikethrough text and muted (gray) styling",
+      "sourceSection": "REQ-013: Task Completion Toggle",
+      "dependsOn": [
+        "E2E-004"
+      ]
+    },
+    {
+      "id": "E2E-007",
+      "category": "e2e",
+      "critical": true,
+      "scenario": "Delete a task with confirmation dialog",
+      "acceptance": "Delete button shows confirmation dialog with task title. Confirm deletes task and refreshes list. Cancel dismisses dialog without changes",
+      "customerWords": "Clicking delete shows a confirmation dialog: \"Delete task '[title]'? This cannot be undone.\"",
+      "sourceSection": "REQ-014: Task Deletion",
+      "dependsOn": [
+        "E2E-004"
+      ]
+    },
+    {
+      "id": "E2E-008",
+      "category": "e2e",
+      "critical": true,
+      "scenario": "Switch between seller profiles using nav-bar dropdown",
+      "acceptance": "Dropdown lists all sellers alphabetically. Selecting a seller reloads dashboard. Selected seller persists in URL param (?seller=<id>) and localStorage",
+      "customerWords": "A persistent nav-bar dropdown lists all sellers",
+      "sourceSection": "US-5: Switch Between Sellers",
+      "dependsOn": [
+        "E2E-001"
+      ]
+    },
+    {
+      "id": "E2E-009",
+      "category": "e2e",
+      "critical": true,
+      "scenario": "Export tasks and opportunities as CSV files for selected seller",
+      "acceptance": "Tasks CSV includes Account Name, Opportunity Name, Deal Size, Task Title, Owner, Due Date, Status, Created At. Opportunities CSV sorted by deal_size descending. Files download in browser",
+      "customerWords": "I can export all tasks for the selected seller as a `.csv` file",
+      "sourceSection": "US-6: Export Data",
+      "dependsOn": [
+        "E2E-001",
+        "E2E-004"
+      ]
+    },
+    {
+      "id": "E2E-010",
+      "category": "e2e",
+      "critical": true,
+      "scenario": "View opportunity list sorted by deal size with pagination",
+      "acceptance": "Opportunities sorted by deal_size descending, tie-break by name ascending. Deal size formatted as currency. Null deal sizes sort to bottom. Paginate at 25 per page with numbered controls",
+      "customerWords": "List all opportunities for the selected seller, sorted by deal_size descending",
+      "sourceSection": "REQ-009: Opportunity List View",
+      "dependsOn": [
+        "E2E-001"
+      ]
+    },
+    {
+      "id": "E2E-011",
+      "category": "e2e",
+      "critical": true,
+      "scenario": "View opportunity detail page with metadata and task list",
+      "acceptance": "All opportunity fields displayed with null shown as '—'. Metadata section is read-only. Task list sorted by status (open→in_progress→completed), then due_date ascending (nulls last), then created_at",
+      "customerWords": "Top section: opportunity name, account name, deal size, stage, close date, probability, next step, lead source, type. Bottom section: task list with CRUD controls",
+      "sourceSection": "REQ-010: Opportunity Detail Page",
+      "dependsOn": [
+        "E2E-001"
+      ]
+    },
+    {
+      "id": "E2E-012",
+      "category": "e2e",
+      "critical": true,
+      "scenario": "CSV parser auto-detects header row by scanning for ≥3 known keywords, skipping preamble",
+      "acceptance": "Header found by scanning for row with ≥3 known keywords (case-insensitive). First matching row used. All rows above discarded. Currency/percentage/date fields parsed correctly per rules",
+      "customerWords": "The system skips metadata preamble rows and finds the header row automatically",
+      "sourceSection": "REQ-003: CSV Header Detection and Column Mapping",
+      "dependsOn": []
+    },
+    {
+      "id": "E2E-013",
+      "category": "e2e",
+      "critical": true,
+      "scenario": "Re-import CSV updates existing records and preserves tasks on upserted opportunities",
+      "acceptance": "Duplicate accounts/opportunities updated by normalized name match. Tasks on updated opportunities preserved unchanged. Absent opportunities not deleted. All-or-nothing transaction",
+      "customerWords": "Upsert updates existing records by name match. Opportunities present in the database but absent from the new CSV are not deleted",
+      "sourceSection": "REQ-005: Import Transaction Safety and Upsert Policy",
+      "dependsOn": [
+        "E2E-001"
+      ]
+    },
+    {
+      "id": "NEG-001",
+      "category": "negative",
+      "critical": true,
+      "scenario": "Upload non-CSV file and verify rejection with proper error",
+      "acceptance": "Non-CSV file returns {error: 'invalid_file_type', message: 'Only .csv files are accepted'}. File >10MB returns {error: 'file_too_large'}. Empty CSV returns {error: 'empty_file'}",
+      "customerWords": "Reject non-CSV files with error",
+      "sourceSection": "REQ-002: CSV File Upload",
+      "dependsOn": []
+    },
+    {
+      "id": "NEG-002",
+      "category": "negative",
+      "critical": true,
+      "scenario": "Upload non-UTF-8 encoded file and verify encoding error",
+      "acceptance": "Non-UTF-8 file returns {error: 'unsupported_encoding', message: 'File must be UTF-8 encoded. Please re-export your CSV as UTF-8.'}. BOM marker stripped if present",
+      "customerWords": "Attempt to decode the file as UTF-8. If decoding fails, return error",
+      "sourceSection": "REQ-002: CSV File Upload",
+      "dependsOn": []
+    },
+    {
+      "id": "NEG-003",
+      "category": "negative",
+      "critical": true,
+      "scenario": "Upload CSV with no recognizable header row",
+      "acceptance": "Returns {error: 'no_header_found', message: 'Could not detect a header row in the CSV'}",
+      "customerWords": "No header row found (no row with ≥3 known keywords): return error",
+      "sourceSection": "REQ-003: CSV Header Detection and Column Mapping",
+      "dependsOn": []
+    },
+    {
+      "id": "NEG-004",
+      "category": "negative",
+      "critical": true,
+      "scenario": "Upload CSV missing the Opportunity Owner column",
+      "acceptance": "Returns {error: 'missing_owner_column', message: 'CSV must contain an Opportunity Owner column. Re-export from Salesforce with this field included.'}",
+      "customerWords": "If CSV lacks an Opportunity Owner column entirely, return error during preview",
+      "sourceSection": "REQ-004: Seller Auto-Detection from CSV",
+      "dependsOn": []
+    },
+    {
+      "id": "NEG-005",
+      "category": "negative",
+      "critical": true,
+      "scenario": "Attempt to create a task with empty or whitespace-only title",
+      "acceptance": "Empty title shows inline validation error. Whitespace-only title rejected. Title >500 chars rejected with 'Title must be 500 characters or fewer'",
+      "customerWords": "Title is required; form shows inline validation error if empty",
+      "sourceSection": "REQ-011: Task Creation (Manual)",
+      "dependsOn": [
+        "E2E-001"
+      ]
+    },
+    {
+      "id": "NEG-006",
+      "category": "negative",
+      "critical": true,
+      "scenario": "Attempt to confirm import with expired, invalid, or already-used token",
+      "acceptance": "Returns HTTP 400 with {error: 'invalid_token', message: 'Import session expired or already confirmed. Please re-upload the CSV.'}",
+      "customerWords": "The token is single-use: on successful confirm, staging rows are deleted and the token cannot be reused",
+      "sourceSection": "REQ-002: CSV File Upload",
+      "dependsOn": [
+        "E2E-001"
+      ]
+    },
+    {
+      "id": "NEG-007",
+      "category": "negative",
+      "critical": true,
+      "scenario": "Navigate to opportunity detail page with invalid ID",
+      "acceptance": "Shows 404 page for nonexistent opportunity ID",
+      "customerWords": "Invalid opportunity ID: show 404 page",
+      "sourceSection": "REQ-010: Opportunity Detail Page",
+      "dependsOn": []
+    },
+    {
+      "id": "NEG-008",
+      "category": "negative",
+      "critical": true,
+      "scenario": "Attempt CSV export with invalid seller ID",
+      "acceptance": "Returns HTTP 404 with {error: 'seller_not_found', message: 'Seller not found'} for both tasks and opportunities export endpoints",
+      "customerWords": "Invalid or nonexistent seller_id: return {\"error\": \"seller_not_found\", \"message\": \"Seller not found\"} with HTTP 404",
+      "sourceSection": "REQ-015: CSV Export — Tasks",
+      "dependsOn": []
+    },
+    {
+      "id": "INT-001",
+      "category": "integration",
+      "critical": false,
+      "scenario": "Preview/confirm two-step import flow with staging table and token expiry",
+      "acceptance": "Preview returns summary + import_token with staging data. Confirm moves staged data to permanent tables. Cancel/TTL expiry discards staging data. Expiry indicator visible in UI",
+      "customerWords": "Import is a two-request flow: (1) POST /api/import/preview parses and stages data, returns summary + import_token; (2) POST /api/import/confirm with import_token moves staged data to permanent tables",
+      "sourceSection": "REQ-006: Import Summary Display",
+      "dependsOn": []
+    },
+    {
+      "id": "INT-002",
+      "category": "integration",
+      "critical": false,
+      "scenario": "Page views logged server-side without blocking page render",
+      "acceptance": "Every page render logs to page_views table (id, seller_id, page, viewed_at). Insert failures do not block page response. Null seller_id when no seller selected",
+      "customerWords": "Log every page view with seller ID and timestamp to measure adoption",
+      "sourceSection": "REQ-017: Page View Tracking",
+      "dependsOn": [
+        "E2E-001"
+      ]
+    },
+    {
+      "id": "INT-003",
+      "category": "integration",
+      "critical": false,
+      "scenario": "Health check endpoint responds correctly without database query",
+      "acceptance": "GET /api/health returns {status: 'ok', timestamp: ISO8601} with HTTP 200. Responds within 100ms. No database query",
+      "customerWords": "GET /api/health — returns {\"status\": \"ok\", \"timestamp\": \"<ISO 8601>\"} with HTTP 200",
+      "sourceSection": "REQ-021: Health Check Endpoint",
+      "dependsOn": []
+    },
+    {
+      "id": "INT-004",
+      "category": "integration",
+      "critical": false,
+      "scenario": "All API errors return canonical JSON error shape",
+      "acceptance": "API routes return {error: '<snake_case>', message: '<description>'} with correct HTTP status codes (400/404/413/500). Server actions return {success: false, error, message}. No stack traces in production",
+      "customerWords": "Every error response from `/api/*` routes uses this shape",
+      "sourceSection": "REQ-018: Canonical Error Response Shape",
+      "dependsOn": []
+    },
+    {
+      "id": "BND-001",
+      "category": "boundary",
+      "critical": false,
+      "scenario": "Parse currency, percentage, date, and boolean values from CSV with various formats",
+      "acceptance": "Currency: strip symbols/commas, parse as float. Percentage: strip %, divide by 100. Dates: parse M/D/YYYY, YYYY-MM-DD, MM/DD/YYYY, D-Mon-YY with two-digit year pivot (00-49→2000s, 50-99→1900s). Boolean: Yes/True/1→true, else false. Unparseable values stored as null",
+      "customerWords": "Currency fields: strip `$`, `USD`, `EUR`, `£`, commas → parse as float",
+      "sourceSection": "REQ-003: CSV Header Detection and Column Mapping",
+      "dependsOn": []
+    },
+    {
+      "id": "BND-002",
+      "category": "boundary",
+      "critical": false,
+      "scenario": "Handle invalid seller ID in URL and missing localStorage gracefully",
+      "acceptance": "Invalid seller_id in URL redirects to localStorage default, then first alphabetically. No sellers in DB redirects to import empty state. localStorage unavailable falls back to first alphabetically",
+      "customerWords": "Invalid seller ID in URL: redirect to default seller (localStorage → first alphabetically)",
+      "sourceSection": "REQ-007: Seller Selector Navigation",
+      "dependsOn": [
+        "E2E-001"
+      ]
+    },
+    {
+      "id": "BND-003",
+      "category": "boundary",
+      "critical": false,
+      "scenario": "CSV export prevents formula injection in cell values",
+      "acceptance": "Values starting with =, +, -, @, tab, or carriage return are prefixed with single quote in exported CSV. Null fields exported as empty string. Deal size as raw number. Commas in titles properly quoted per RFC 4180",
+      "customerWords": "Cell values beginning with `=`, `+`, `-`, `@`, `\\t`, `\\r` are prefixed with a single quote",
+      "sourceSection": "REQ-015: CSV Export — Tasks",
+      "dependsOn": [
+        "E2E-009"
+      ]
+    },
+    {
+      "id": "BND-004",
+      "category": "boundary",
+      "critical": false,
+      "scenario": "Rapid toggle clicks are debounced to prevent double-toggle",
+      "acceptance": "Toggle debounced at ≥300ms. Toggle disabled while server action in-flight. Task in 'in_progress' goes directly to 'completed' on toggle",
+      "customerWords": "Rapid double-click: debounce (≥300ms) to prevent double-toggle; disable toggle while in-flight",
+      "sourceSection": "REQ-013: Task Completion Toggle",
+      "dependsOn": [
+        "E2E-004"
+      ]
+    },
+    {
+      "id": "BND-005",
+      "category": "boundary",
+      "critical": false,
+      "scenario": "Seller matching normalizes whitespace and is case-insensitive",
+      "acceptance": "Extra whitespace collapsed to single spaces. Matching is case-insensitive and trimmed. Empty owner field creates 'Unassigned' seller. New unrecognized names auto-create seller records",
+      "customerWords": "Owner name has extra whitespace (\"Arnold  Britto\"): normalize to single spaces before matching",
+      "sourceSection": "REQ-004: Seller Auto-Detection from CSV",
+      "dependsOn": []
+    },
+    {
+      "id": "BND-006",
+      "category": "boundary",
+      "critical": false,
+      "scenario": "Dashboard empty states for sellers with no tasks or no opportunities",
+      "acceptance": "No tasks: shows 'No tasks yet — import a CSV and create tasks to see your daily priorities'. No opportunities: shows 'No opportunities found — import a CSV to get started'. 1-4 opportunities: Top deals shows all (fewer than 5 is valid)",
+      "customerWords": "Seller has no tasks: show \"No tasks yet — import a CSV and create tasks to see your daily priorities\"",
+      "sourceSection": "REQ-008: \"Today\" Dashboard",
+      "dependsOn": [
+        "E2E-001"
+      ]
+    }
+  ],
+  "coverageMatrix": {
+    "entries": [
+      {
+        "section": "Sales Task Management Tool — Product Requirements Document",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "1. Problem Statement",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "2. Success Metrics",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "3. User Stories",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "US-1: Import Salesforce Data",
+        "scenarioIds": [
+          "E2E-001"
+        ],
+        "covered": true
+      },
+      {
+        "section": "US-2: View Prioritized Deals",
+        "scenarioIds": [
+          "E2E-003"
+        ],
+        "covered": true
+      },
+      {
+        "section": "US-3: Create Tasks Against an Opportunity",
+        "scenarioIds": [
+          "E2E-004"
+        ],
+        "covered": true
+      },
+      {
+        "section": "US-4: Manage Existing Tasks",
+        "scenarioIds": [
+          "E2E-005"
+        ],
+        "covered": true
+      },
+      {
+        "section": "US-5: Switch Between Sellers",
+        "scenarioIds": [
+          "E2E-008"
+        ],
+        "covered": true
+      },
+      {
+        "section": "US-6: Export Data",
+        "scenarioIds": [
+          "E2E-009"
+        ],
+        "covered": true
+      },
+      {
+        "section": "4. Functional Requirements",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "REQ-001: Seller Auto-Creation from CSV (No Seed Data)",
+        "scenarioIds": [
+          "E2E-002"
+        ],
+        "covered": true
+      },
+      {
+        "section": "REQ-002: CSV File Upload",
+        "scenarioIds": [
+          "NEG-001",
+          "NEG-002",
+          "NEG-006"
+        ],
+        "covered": true
+      },
+      {
+        "section": "REQ-003: CSV Header Detection and Column Mapping",
+        "scenarioIds": [
+          "E2E-012",
+          "NEG-003",
+          "BND-001"
+        ],
+        "covered": true
+      },
+      {
+        "section": "REQ-004: Seller Auto-Detection from CSV",
+        "scenarioIds": [
+          "NEG-004",
+          "BND-005"
+        ],
+        "covered": true
+      },
+      {
+        "section": "REQ-005: Import Transaction Safety and Upsert Policy",
+        "scenarioIds": [
+          "E2E-013"
+        ],
+        "covered": true
+      },
+      {
+        "section": "REQ-006: Import Summary Display",
+        "scenarioIds": [
+          "INT-001"
+        ],
+        "covered": true
+      },
+      {
+        "section": "REQ-007: Seller Selector Navigation",
+        "scenarioIds": [
+          "BND-002"
+        ],
+        "covered": true
+      },
+      {
+        "section": "REQ-008: \"Today\" Dashboard",
+        "scenarioIds": [
+          "BND-006"
+        ],
+        "covered": true
+      },
+      {
+        "section": "REQ-009: Opportunity List View",
+        "scenarioIds": [
+          "E2E-010"
+        ],
+        "covered": true
+      },
+      {
+        "section": "REQ-010: Opportunity Detail Page",
+        "scenarioIds": [
+          "E2E-011",
+          "NEG-007"
+        ],
+        "covered": true
+      },
+      {
+        "section": "REQ-011: Task Creation (Manual)",
+        "scenarioIds": [
+          "NEG-005"
+        ],
+        "covered": true
+      },
+      {
+        "section": "REQ-012: Task Inline Editing",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "REQ-013: Task Completion Toggle",
+        "scenarioIds": [
+          "E2E-006",
+          "BND-004"
+        ],
+        "covered": true
+      },
+      {
+        "section": "REQ-014: Task Deletion",
+        "scenarioIds": [
+          "E2E-007"
+        ],
+        "covered": true
+      },
+      {
+        "section": "REQ-015: CSV Export — Tasks",
+        "scenarioIds": [
+          "NEG-008",
+          "BND-003"
+        ],
+        "covered": true
+      },
+      {
+        "section": "REQ-016: CSV Export — Opportunities",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "REQ-017: Page View Tracking",
+        "scenarioIds": [
+          "INT-002"
+        ],
+        "covered": true
+      },
+      {
+        "section": "REQ-018: Canonical Error Response Shape",
+        "scenarioIds": [
+          "INT-004"
+        ],
+        "covered": true
+      },
+      {
+        "section": "REQ-019: Middleware Registration Order",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "REQ-020: Server-Side Logging",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "REQ-021: Health Check Endpoint",
+        "scenarioIds": [
+          "INT-003"
+        ],
+        "covered": true
+      },
+      {
+        "section": "5. Non-Functional Requirements",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "NFR-001: Response Time",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "NFR-002: Database",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "NFR-003: Deployment Target",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "NFR-004: Browser Support",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "NFR-005: Data Integrity",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "NFR-006: Security",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "NFR-007: Concurrent Access",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "NFR-008: Accessibility Baseline",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "6. Scope / Out of Scope",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "In Scope (v1)",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "Out of Scope (v1 — do NOT build)",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "7. Dependencies and Assumptions",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "Dependencies",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "Assumptions",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "8. Open Questions",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "1. Overview",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "2. Data Model",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "2.1 Entities & Relationships",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "2.2 Seller",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "2.3 Account",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "2.4 Opportunity",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "2.5 Task",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "3. Functional Requirements",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "3.1 CSV Ingestion",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "3.2 Navigation & Deal View",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "3.3 Natural Language Task Creation",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "3.4 Task Management (CRUD)",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "3.5 Export",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "4. Non-Functional Requirements",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "4.1 Hosting & Deployment",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "4.2 LLM Integration Constraints",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "4.3 Usability",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "4.4 Security & Access",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "5. User Flows",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "5.1 Import Salesforce Data",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "5.2 Create Tasks from Natural Language",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "5.3 Manage Tasks",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "5.4 Export Data",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "6. Technical Recommendations (for engineer)",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "6.1 Claude CLI Task Parsing Prompt (example)",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "7. Out of Scope (v1)",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "8. Open Questions",
+        "scenarioIds": [],
+        "covered": false
+      },
+      {
+        "section": "9. Sample Data Reference",
+        "scenarioIds": [],
+        "covered": false
+      }
+    ],
+    "uncoveredSections": [
+      "Sales Task Management Tool — Product Requirements Document",
+      "1. Problem Statement",
+      "2. Success Metrics",
+      "3. User Stories",
+      "4. Functional Requirements",
+      "REQ-012: Task Inline Editing",
+      "REQ-016: CSV Export — Opportunities",
+      "REQ-019: Middleware Registration Order",
+      "REQ-020: Server-Side Logging",
+      "5. Non-Functional Requirements",
+      "NFR-001: Response Time",
+      "NFR-002: Database",
+      "NFR-003: Deployment Target",
+      "NFR-004: Browser Support",
+      "NFR-005: Data Integrity",
+      "NFR-006: Security",
+      "NFR-007: Concurrent Access",
+      "NFR-008: Accessibility Baseline",
+      "6. Scope / Out of Scope",
+      "In Scope (v1)",
+      "Out of Scope (v1 — do NOT build)",
+      "7. Dependencies and Assumptions",
+      "Dependencies",
+      "Assumptions",
+      "8. Open Questions",
+      "1. Overview",
+      "2. Data Model",
+      "2.1 Entities & Relationships",
+      "2.2 Seller",
+      "2.3 Account",
+      "2.4 Opportunity",
+      "2.5 Task",
+      "3. Functional Requirements",
+      "3.1 CSV Ingestion",
+      "3.2 Navigation & Deal View",
+      "3.3 Natural Language Task Creation",
+      "3.4 Task Management (CRUD)",
+      "3.5 Export",
+      "4. Non-Functional Requirements",
+      "4.1 Hosting & Deployment",
+      "4.2 LLM Integration Constraints",
+      "4.3 Usability",
+      "4.4 Security & Access",
+      "5. User Flows",
+      "5.1 Import Salesforce Data",
+      "5.2 Create Tasks from Natural Language",
+      "5.3 Manage Tasks",
+      "5.4 Export Data",
+      "6. Technical Recommendations (for engineer)",
+      "6.1 Claude CLI Task Parsing Prompt (example)",
+      "7. Out of Scope (v1)",
+      "8. Open Questions",
+      "9. Sample Data Reference"
+    ],
+    "totalSections": 76,
+    "coveredSections": 23
+  },
+  "sections": [
+    "Sales Task Management Tool — Product Requirements Document",
+    "1. Problem Statement",
+    "2. Success Metrics",
+    "3. User Stories",
+    "US-1: Import Salesforce Data",
+    "US-2: View Prioritized Deals",
+    "US-3: Create Tasks Against an Opportunity",
+    "US-4: Manage Existing Tasks",
+    "US-5: Switch Between Sellers",
+    "US-6: Export Data",
+    "4. Functional Requirements",
+    "REQ-001: Seller Auto-Creation from CSV (No Seed Data)",
+    "REQ-002: CSV File Upload",
+    "REQ-003: CSV Header Detection and Column Mapping",
+    "REQ-004: Seller Auto-Detection from CSV",
+    "REQ-005: Import Transaction Safety and Upsert Policy",
+    "REQ-006: Import Summary Display",
+    "REQ-007: Seller Selector Navigation",
+    "REQ-008: \"Today\" Dashboard",
+    "REQ-009: Opportunity List View",
+    "REQ-010: Opportunity Detail Page",
+    "REQ-011: Task Creation (Manual)",
+    "REQ-012: Task Inline Editing",
+    "REQ-013: Task Completion Toggle",
+    "REQ-014: Task Deletion",
+    "REQ-015: CSV Export — Tasks",
+    "REQ-016: CSV Export — Opportunities",
+    "REQ-017: Page View Tracking",
+    "REQ-018: Canonical Error Response Shape",
+    "REQ-019: Middleware Registration Order",
+    "REQ-020: Server-Side Logging",
+    "REQ-021: Health Check Endpoint",
+    "5. Non-Functional Requirements",
+    "NFR-001: Response Time",
+    "NFR-002: Database",
+    "NFR-003: Deployment Target",
+    "NFR-004: Browser Support",
+    "NFR-005: Data Integrity",
+    "NFR-006: Security",
+    "NFR-007: Concurrent Access",
+    "NFR-008: Accessibility Baseline",
+    "6. Scope / Out of Scope",
+    "In Scope (v1)",
+    "Out of Scope (v1 — do NOT build)",
+    "7. Dependencies and Assumptions",
+    "Dependencies",
+    "Assumptions",
+    "8. Open Questions",
+    "1. Overview",
+    "2. Data Model",
+    "2.1 Entities & Relationships",
+    "2.2 Seller",
+    "2.3 Account",
+    "2.4 Opportunity",
+    "2.5 Task",
+    "3. Functional Requirements",
+    "3.1 CSV Ingestion",
+    "3.2 Navigation & Deal View",
+    "3.3 Natural Language Task Creation",
+    "3.4 Task Management (CRUD)",
+    "3.5 Export",
+    "4. Non-Functional Requirements",
+    "4.1 Hosting & Deployment",
+    "4.2 LLM Integration Constraints",
+    "4.3 Usability",
+    "4.4 Security & Access",
+    "5. User Flows",
+    "5.1 Import Salesforce Data",
+    "5.2 Create Tasks from Natural Language",
+    "5.3 Manage Tasks",
+    "5.4 Export Data",
+    "6. Technical Recommendations (for engineer)",
+    "6.1 Claude CLI Task Parsing Prompt (example)",
+    "7. Out of Scope (v1)",
+    "8. Open Questions",
+    "9. Sample Data Reference"
+  ],
+  "requirementsHash": "78394a32e1f41455182ac683193c2a7d9f8c01bd69f365e3cc7d8198433515ab"
+}

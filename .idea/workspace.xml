@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="SELECTIVE" />
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="7a8b5bd4-cc9d-412e-9a4b-9c659984eb1c" name="Changes" comment="readme">
+      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/.gitignore" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/sales-task-mgr-ui.iml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/CLAUDE.md" beforeDir="false" afterPath="$PROJECT_DIR$/CLAUDE.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Documentation.md" beforeDir="false" afterPath="$PROJECT_DIR$/Documentation.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Implement.md" beforeDir="false" afterPath="$PROJECT_DIR$/Implement.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Plan.md" beforeDir="false" afterPath="$PROJECT_DIR$/Plan.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Prompt.md" beforeDir="false" afterPath="$PROJECT_DIR$/Prompt.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/api/export/opportunities/route.ts" beforeDir="false" afterPath="$PROJECT_DIR$/app/api/export/opportunities/route.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/api/export/tasks/route.ts" beforeDir="false" afterPath="$PROJECT_DIR$/app/api/export/tasks/route.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/api/import/confirm/route.ts" beforeDir="false" afterPath="$PROJECT_DIR$/app/api/import/confirm/route.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/api/import/upload/route.ts" beforeDir="false" afterPath="$PROJECT_DIR$/app/api/import/upload/route.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/api/search/route.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/api/sellers/route.ts" beforeDir="false" afterPath="$PROJECT_DIR$/app/api/sellers/route.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/globals.css" beforeDir="false" afterPath="$PROJECT_DIR$/app/globals.css" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/import/error.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/import/page.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/app/import/page.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/layout.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/app/layout.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/not-found.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/opportunities/[id]/_components/__tests__/opportunity-detail.test.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/opportunities/[id]/_components/__tests__/parse-tasks-form.test.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/opportunities/[id]/_components/__tests__/task-create-form.test.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/opportunities/[id]/_components/opportunity-detail.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/opportunities/[id]/_components/parse-tasks-form.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/opportunities/[id]/_components/task-create-form.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/opportunities/[id]/_components/task-edit-row.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/opportunities/[id]/_components/task-preview-table.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/opportunities/[id]/create-task/action.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/opportunities/[id]/delete-task/action.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/opportunities/[id]/error.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/opportunities/[id]/page.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/opportunities/[id]/parse-tasks/__tests__/action.test.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/opportunities/[id]/parse-tasks/action.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/opportunities/[id]/update-task/action.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/page.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/app/page.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/sellers/[sellerId]/accounts/[accountId]/opportunities/error.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/sellers/[sellerId]/accounts/[accountId]/opportunities/page.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/sellers/[sellerId]/accounts/error.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/sellers/[sellerId]/accounts/loading.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/sellers/[sellerId]/accounts/page.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/sellers/[sellerId]/dashboard/error.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/sellers/[sellerId]/dashboard/loading.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/sellers/[sellerId]/dashboard/page.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/sellers/[sellerId]/export/export-cards.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/sellers/[sellerId]/export/page.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/sellers/[sellerId]/layout.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/app/sellers/[sellerId]/layout.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/accounts/account-list-row.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/dashboard/due-this-week-tasks.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/dashboard/last-imported.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/dashboard/overdue-tasks.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/dashboard/stat-card.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/dashboard/top-deals.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/empty-state.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/import/ColumnMappingReview.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/import/DataPreview.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/import/DefaultSellerDropdown.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/import/FileDropZone.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/import/ImportConfirm.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/import/ImportSummary.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/import/ImportWizard.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/import/__tests__/ImportSummary.test.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/layout/sidebar.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/opportunities/opportunity-list-row.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/seller-selector.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/ui/breadcrumb.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/ui/command-palette.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/ui/currency.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/ui/error-banner.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/ui/filter-chips.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/ui/keyboard-shortcuts-dialog.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/ui/page-skeleton.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/ui/search-input.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/ui/skeleton.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/ui/stage-badge.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/ui/status-badge.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/components/ui/toast.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/dist/tsconfig.tsbuildinfo" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/SPEC.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/SPEC.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/contracts/component-inventory.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/contracts/component-inventory.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/contracts/dag-spec.yaml" beforeDir="false" afterPath="$PROJECT_DIR$/docs/contracts/dag-spec.yaml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/contracts/error-catalog.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/contracts/error-catalog.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/contracts/freshness-sla.yaml" beforeDir="false" afterPath="$PROJECT_DIR$/docs/contracts/freshness-sla.yaml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/contracts/lineage-metadata.json" beforeDir="false" afterPath="$PROJECT_DIR$/docs/contracts/lineage-metadata.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/contracts/openapi-partial.yaml" beforeDir="false" afterPath="$PROJECT_DIR$/docs/contracts/openapi-partial.yaml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/contracts/quality-rules.yaml" beforeDir="false" afterPath="$PROJECT_DIR$/docs/contracts/quality-rules.yaml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/contracts/schema-stubs.sql" beforeDir="false" afterPath="$PROJECT_DIR$/docs/contracts/schema-stubs.sql" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/contracts/schema-validation.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/contracts/schema-validation.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/contracts/validation-report.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/contracts/validation-report.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/ai/__tests__/claude-cli.test.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/ai/claude-cli.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/ai/types.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/api/__tests__/errors.test.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/api/__tests__/rate-limit.test.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/api/__tests__/security.test.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/api/errors.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/api/rate-limit.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/api/security.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/csv/__tests__/column-mappings.test.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/csv/__tests__/csv-parser.test.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/csv/__tests__/header-detector.test.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/csv/__tests__/upload-validator.test.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/csv/__tests__/value-parser.test.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/csv/column-mappings.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/csv/csv-parser.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/csv/field-labels.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/csv/header-detector.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/csv/types.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/csv/upload-validator.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/csv/value-parser.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/date-utils.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/db/__tests__/accounts.test.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/db/__tests__/opportunities.test.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/db/__tests__/sellers.test.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/db/__tests__/tasks.test.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/db/accounts.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/db/connection.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/db/dashboard.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/db/opportunities.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/db/search.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/db/sellers.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/db/tasks.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/design-tokens.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/export/__tests__/csv-builder.test.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/export/__tests__/csv-sanitizer.test.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/export/csv-builder.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/export/csv-sanitizer.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/format-utils.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/hooks/use-media-query.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/import/__tests__/concurrent-guard.test.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/import/__tests__/upsert-engine.test.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/import/concurrent-guard.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/import/types.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/import/upsert-engine.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/next-env.d.ts" beforeDir="false" afterPath="$PROJECT_DIR$/next-env.d.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/next.config.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/package-lock.json" beforeDir="false" afterPath="$PROJECT_DIR$/package-lock.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/package.json" beforeDir="false" afterPath="$PROJECT_DIR$/package.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/scripts/seed-demo.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/tsconfig.json" beforeDir="false" afterPath="$PROJECT_DIR$/tsconfig.json" afterDir="false" />
+    </list>
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="GitHubPullRequestSearchHistory">{
+  &quot;lastFilter&quot;: {
+    &quot;state&quot;: &quot;OPEN&quot;,
+    &quot;assignee&quot;: &quot;Tanmay1005&quot;
+  }
+}</component>
+  <component name="GithubPullRequestsUISettings">{
+  &quot;selectedUrlAndAccountId&quot;: {
+    &quot;url&quot;: &quot;https://github.com/Tanmay1005/sales-task-mgr-ui.git&quot;,
+    &quot;accountId&quot;: &quot;65627784-9293-4023-b1af-c8f58f411aa1&quot;
+  }
+}</component>
+  <component name="ProjectColorInfo">{
+  &quot;associatedIndex&quot;: 0
+}</component>
+  <component name="ProjectId" id="3BJvQqp6MwD9PRYbiq6AuW08drw" />
+  <component name="ProjectViewState">
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;main&quot;,
+    &quot;last_opened_file_path&quot;: &quot;/Users/tanmayambegaokar/Documents/GitHub/sales-task-mgr-ui&quot;,
+    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
+    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
+    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;ts.external.directory.path&quot;: &quot;/Users/tanmayambegaokar/Documents/GitHub/sales-task-mgr-ui/node_modules/typescript/lib&quot;,
+    &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
+  }
+}</component>
+  <component name="SharedIndexes">
+    <attachedChunks>
+      <set>
+        <option value="bundled-js-predefined-d6986cc7102b-410509235cf1-JavaScript-PY-242.20224.428" />
+        <option value="bundled-python-sdk-80e8e15d2b92-39cff9de6eef-com.jetbrains.pycharm.pro.sharedIndexes.bundled-PY-242.20224.428" />
+      </set>
+    </attachedChunks>
+  </component>
+  <component name="SpellCheckerSettings" RuntimeDictionaries="0" Folders="0" CustomDictionaries="0" DefaultDictionary="application-level" UseSingleDictionary="true" transferred="true" />
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="7a8b5bd4-cc9d-412e-9a4b-9c659984eb1c" name="Changes" comment="" />
+      <created>1774219975835</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1774219975835</updated>
+      <workItem from="1774219977198" duration="270000" />
+      <workItem from="1774220258825" duration="132000" />
+      <workItem from="1774220399221" duration="7173000" />
+      <workItem from="1774556573369" duration="1278000" />
+      <workItem from="1774580185565" duration="1822000" />
+    </task>
+    <task id="LOCAL-00001" summary="readme">
+      <option name="closed" value="true" />
+      <created>1774220407881</created>
+      <option name="number" value="00001" />
+      <option name="presentableId" value="LOCAL-00001" />
+      <option name="project" value="LOCAL" />
+      <updated>1774220407881</updated>
+    </task>
+    <option name="localTasksCounter" value="2" />
+    <servers />
+  </component>
+  <component name="TypeScriptGeneratedFilesManager">
+    <option name="version" value="3" />
+  </component>
+  <component name="VcsManagerConfiguration">
+    <MESSAGE value="readme" />
+    <option name="LAST_COMMIT_MESSAGE" value="readme" />
+  </component>
+</project>

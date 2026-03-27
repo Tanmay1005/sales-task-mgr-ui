@@ -1,0 +1,1584 @@
+{
+  "version": 1,
+  "runId": "2026-03-26T16:37:06.977Z",
+  "inputFile": "/tmp/combined-reqs.md",
+  "inputHash": "78394a32e1f41455182ac683193c2a7d9f8c01bd69f365e3cc7d8198433515ab",
+  "outputDir": "/Users/tanmayambegaokar/Documents/GitHub/claude-flow-teams/specs/sales-task-mgr/acceptance-gate-output",
+  "startedAt": "2026-03-26T16:37:06.977Z",
+  "updatedAt": "2026-03-26T18:28:23.663Z",
+  "status": "completed",
+  "completedSteps": [
+    "generate",
+    "verdict"
+  ],
+  "lastCompletedStep": "verdict",
+  "stepResults": {
+    "completedSteps": [
+      "generate",
+      "verdict"
+    ],
+    "testPlan": {
+      "specs": [
+        {
+          "scenarioId": "E2E-001",
+          "scenario": {
+            "id": "E2E-001",
+            "category": "e2e",
+            "critical": true,
+            "scenario": "Upload a valid Salesforce CSV file and see import summary before confirming",
+            "acceptance": "User uploads CSV, sees summary (seller count, account count, opportunity count, total pipeline value), confirms, and is redirected to Today dashboard",
+            "customerWords": "I can upload a `.csv` file from the browser",
+            "sourceSection": "US-1: Import Salesforce Data",
+            "dependsOn": []
+          },
+          "testDescription": "Upload a valid Salesforce CSV file, verify the import summary is displayed with correct counts, confirm the import, and verify redirect to Today dashboard",
+          "setupSteps": [
+            "Start the application with an empty database (no sellers, accounts, or opportunities)",
+            "Prepare a valid CSV file matching the sample-data.csv format (107 rows, 14 metadata preamble rows, header at row 15, data starting at row 16)",
+            "Navigate to the application root URL",
+            "Click the 'Add data' CTA or import button to open the file picker",
+            "Select and upload the prepared CSV file"
+          ],
+          "assertions": [
+            "POST /api/import/preview returns HTTP 200 with a JSON response containing seller_count, account_count, opportunity_count, and total_pipeline_value fields",
+            "The import summary UI displays the correct number of sellers detected from the Opportunity Owner column",
+            "The import summary UI displays the correct number of unique accounts",
+            "The import summary UI displays the correct number of opportunities (107)",
+            "The total pipeline value is displayed formatted as currency with $ and comma separators (approximately $47M)",
+            "A 'Confirm Import' button and a 'Cancel' button are visible",
+            "After clicking 'Confirm Import', POST /api/import/confirm returns HTTP 200 with counts matching the preview",
+            "After confirmation, the browser redirects to the Today dashboard page for the first seller alphabetically",
+            "The URL contains a ?seller=<id> query parameter",
+            "The sellers, accounts, and opportunities tables in the database contain the expected number of records"
+          ],
+          "dependencies": []
+        },
+        {
+          "scenarioId": "E2E-002",
+          "scenario": {
+            "id": "E2E-002",
+            "category": "e2e",
+            "critical": true,
+            "scenario": "First-run experience shows empty state with import CTA, sellers created only after CSV import",
+            "acceptance": "On first run, app shows full-page empty state with 'Add data' CTA. After CSV import, sellers table is populated from Opportunity Owner column. Redirect to first seller's dashboard alphabetically",
+            "customerWords": "The app starts with zero sellers and zero data. Sellers are created automatically during CSV import",
+            "sourceSection": "REQ-001: Seller Auto-Creation from CSV (No Seed Data)",
+            "dependsOn": []
+          },
+          "testDescription": "Verify the first-run empty state experience shows an import CTA, and after CSV import sellers are auto-created from the Opportunity Owner column with redirect to the first seller alphabetically",
+          "setupSteps": [
+            "Start the application with a fresh empty database (delete or reset sales-tasks.db)",
+            "Navigate to the application root URL"
+          ],
+          "assertions": [
+            "The sellers table in the database is empty on first run",
+            "The application displays a full-page empty state (not an empty dashboard or empty dropdown)",
+            "An 'Add data' CTA with a plus icon is visible that opens a file picker",
+            "No seller dropdown is populated (no sellers exist)",
+            "After uploading and confirming a valid CSV with 3 Opportunity Owners (Arnold Britto, Shwetha Vincy, Gautam Kotwal), exactly 3 seller records are created in the sellers table",
+            "Seller names match the Opportunity Owner column values from the CSV",
+            "After import, the browser redirects to the first seller's dashboard alphabetically (Arnold Britto)",
+            "The seller dropdown now lists all 3 sellers in alphabetical order"
+          ],
+          "dependencies": []
+        },
+        {
+          "scenarioId": "E2E-003",
+          "scenario": {
+            "id": "E2E-003",
+            "category": "e2e",
+            "critical": true,
+            "scenario": "Today dashboard displays four sections with correct task categorization and top deals",
+            "acceptance": "Dashboard shows overdue tasks styled red, tasks due this week, unscheduled tasks with 'No due date' label, and top 5 opportunities by deal_size descending. Each item links to opportunity detail page",
+            "customerWords": "I see: overdue tasks (red), tasks due this week, unscheduled tasks (no due date), and top 5 deals by value",
+            "sourceSection": "US-2: View Prioritized Deals",
+            "dependsOn": [
+              "E2E-001"
+            ]
+          },
+          "testDescription": "Verify the Today dashboard displays four sections (overdue tasks, due this week, unscheduled, top 5 deals) with correct task categorization, styling, and deal sorting",
+          "setupSteps": [
+            "Import a valid CSV to populate sellers, accounts, and opportunities",
+            "Create tasks with various states: (a) task with due_date in the past and status 'open' (overdue), (b) task with due_date within the current ISO week and status 'open' (due this week), (c) task with due_date NULL and status 'open' (unscheduled), (d) task with status 'completed' (should not appear in task sections)",
+            "Ensure the selected seller has at least 5 opportunities with varying deal_size values",
+            "Navigate to the Today dashboard for the selected seller"
+          ],
+          "assertions": [
+            "The dashboard contains four distinct sections: overdue tasks, tasks due this week, unscheduled tasks, and top deals",
+            "Overdue tasks section shows only tasks where due_date < today AND status ≠ completed",
+            "Overdue tasks are styled with red coloring",
+            "Each overdue task displays: opportunity name, task title, owner, and days overdue count",
+            "Tasks due this week section shows tasks where due_date is between today and end of current ISO week (Sunday) AND status ≠ completed",
+            "Each 'this week' task displays: opportunity name, task title, owner, and due date",
+            "Unscheduled tasks section shows tasks where due_date IS NULL AND status ≠ completed",
+            "Each unscheduled task displays: opportunity name, task title, owner, and 'No due date' label",
+            "Completed tasks do not appear in any of the three task sections",
+            "Top deals section shows exactly 5 opportunities sorted by deal_size descending",
+            "Each top deal displays: opportunity name, account name, deal size (formatted as currency), and stage",
+            "Tie-breaking for equal deal_size is by opportunity name ascending",
+            "Each task item and each deal item links to the corresponding opportunity detail page"
+          ],
+          "dependencies": [
+            "E2E-001"
+          ]
+        },
+        {
+          "scenarioId": "E2E-004",
+          "scenario": {
+            "id": "E2E-004",
+            "category": "e2e",
+            "critical": true,
+            "scenario": "Create a task on an opportunity detail page with required and optional fields",
+            "acceptance": "Task created with title (required), optional owner/due_date/status. Task appears immediately in task list. Missing optional fields displayed as '—'",
+            "customerWords": "From the opportunity detail page, I can add a task with title (required), owner, due date, and status",
+            "sourceSection": "US-3: Create Tasks Against an Opportunity",
+            "dependsOn": [
+              "E2E-001"
+            ]
+          },
+          "testDescription": "Create a task on an opportunity detail page with required title and optional fields, verify it appears immediately in the task list",
+          "setupSteps": [
+            "Import a valid CSV to populate data",
+            "Navigate to an opportunity detail page for a known opportunity",
+            "Locate the 'Add Task' form on the page"
+          ],
+          "assertions": [
+            "The task creation form contains fields: title (text input), owner (text input), due_date (date picker), status (dropdown with options: open, in_progress, completed)",
+            "Status dropdown defaults to 'open'",
+            "Submitting with a valid title creates the task and returns {success: true, task: {...}}",
+            "The newly created task appears immediately in the task list without a full page reload (revalidatePath triggers refresh)",
+            "The task's created_at and updated_at timestamps are set to current UTC time",
+            "Creating a task with only the title (leaving owner, due_date empty) succeeds",
+            "Missing optional fields (owner, due_date) are displayed as '—' in the task list",
+            "The submit button is disabled while the server action is in-flight to prevent duplicate creation"
+          ],
+          "dependencies": [
+            "E2E-001"
+          ]
+        },
+        {
+          "scenarioId": "E2E-005",
+          "scenario": {
+            "id": "E2E-005",
+            "category": "e2e",
+            "critical": true,
+            "scenario": "Edit a task field inline, save on blur/Enter, revert on Escape",
+            "acceptance": "Clicking a task field transforms it to input. Enter/blur saves only if value changed. Escape reverts. updated_at timestamp updates on edit",
+            "customerWords": "I can edit any task field inline",
+            "sourceSection": "US-4: Manage Existing Tasks",
+            "dependsOn": [
+              "E2E-004"
+            ]
+          },
+          "testDescription": "Edit a task field inline by clicking on it, verify save on blur/Enter only when value changed, and revert on Escape",
+          "setupSteps": [
+            "Import a valid CSV and create a task with title 'Original Title', owner 'Alice', due_date '2026-04-15', status 'open'",
+            "Navigate to the opportunity detail page containing the task",
+            "Note the task's current updated_at timestamp"
+          ],
+          "assertions": [
+            "Clicking on the task title field transforms it into an editable text input with the current value",
+            "Changing the title to 'Updated Title' and pressing Enter saves the change",
+            "After Enter save, the field displays 'Updated Title' and the database record is updated",
+            "The updated_at timestamp is newer than the original timestamp after a successful edit",
+            "Clicking on the owner field, changing it to 'Bob', and clicking away (blur) saves the change",
+            "Clicking on a field and pressing Escape reverts to the previous value without saving",
+            "Clicking on a field, making no changes, and blurring does NOT trigger a save (no network request)",
+            "The server action validates the edited field using the same rules as creation (e.g., title 1-500 chars)"
+          ],
+          "dependencies": [
+            "E2E-004"
+          ]
+        },
+        {
+          "scenarioId": "E2E-006",
+          "scenario": {
+            "id": "E2E-006",
+            "category": "e2e",
+            "critical": true,
+            "scenario": "Toggle task completion status and verify visual distinction",
+            "acceptance": "Toggling marks task as completed with strikethrough/muted styling. Completed tasks remain visible, sorted to bottom. Toggling back restores normal styling",
+            "customerWords": "Completed tasks render with strikethrough text and muted (gray) styling",
+            "sourceSection": "REQ-013: Task Completion Toggle",
+            "dependsOn": [
+              "E2E-004"
+            ]
+          },
+          "testDescription": "Toggle task completion status and verify visual distinction (strikethrough/muted), sorting to bottom, and toggle-back behavior",
+          "setupSteps": [
+            "Import a valid CSV and create multiple tasks on one opportunity: (a) 'Task A' with status 'open', (b) 'Task B' with status 'open', (c) 'Task C' with status 'in_progress'",
+            "Navigate to the opportunity detail page"
+          ],
+          "assertions": [
+            "Toggling 'Task A' to completed changes its status to 'completed' in the database",
+            "Completed 'Task A' renders with strikethrough text and muted (gray) styling",
+            "Completed 'Task A' remains visible in the task list (not hidden)",
+            "Completed tasks are sorted to the bottom of the task list (after open and in_progress tasks)",
+            "Toggling 'Task A' back to open restores normal styling (no strikethrough, no muted color)",
+            "After toggle-back, 'Task A' status is 'open' in the database",
+            "Toggling 'Task C' (in_progress) to completed goes directly to 'completed' (skips open)",
+            "Toggling a completed task that was previously 'in_progress' restores it to 'open' (not back to in_progress)"
+          ],
+          "dependencies": [
+            "E2E-004"
+          ]
+        },
+        {
+          "scenarioId": "E2E-007",
+          "scenario": {
+            "id": "E2E-007",
+            "category": "e2e",
+            "critical": true,
+            "scenario": "Delete a task with confirmation dialog",
+            "acceptance": "Delete button shows confirmation dialog with task title. Confirm deletes task and refreshes list. Cancel dismisses dialog without changes",
+            "customerWords": "Clicking delete shows a confirmation dialog: \"Delete task '[title]'? This cannot be undone.\"",
+            "sourceSection": "REQ-014: Task Deletion",
+            "dependsOn": [
+              "E2E-004"
+            ]
+          },
+          "testDescription": "Delete a task via the delete button with confirmation dialog, verify dialog content, confirm deletes, cancel preserves",
+          "setupSteps": [
+            "Import a valid CSV and create a task with title 'Task to Delete' on an opportunity",
+            "Navigate to the opportunity detail page containing the task"
+          ],
+          "assertions": [
+            "Clicking the delete button on 'Task to Delete' shows a confirmation dialog",
+            "The dialog text reads: \"Delete task 'Task to Delete'? This cannot be undone.\"",
+            "Clicking 'Cancel' on the dialog dismisses it without deleting the task",
+            "The task remains in the list and in the database after cancel",
+            "Clicking the delete button again and then clicking 'Confirm' deletes the task",
+            "After confirmation, the task is removed from the database",
+            "The task list refreshes and the deleted task no longer appears",
+            "The dialog traps focus and is dismissible via Escape key"
+          ],
+          "dependencies": [
+            "E2E-004"
+          ]
+        },
+        {
+          "scenarioId": "E2E-008",
+          "scenario": {
+            "id": "E2E-008",
+            "category": "e2e",
+            "critical": true,
+            "scenario": "Switch between seller profiles using nav-bar dropdown",
+            "acceptance": "Dropdown lists all sellers alphabetically. Selecting a seller reloads dashboard. Selected seller persists in URL param (?seller=<id>) and localStorage",
+            "customerWords": "A persistent nav-bar dropdown lists all sellers",
+            "sourceSection": "US-5: Switch Between Sellers",
+            "dependsOn": [
+              "E2E-001"
+            ]
+          },
+          "testDescription": "Switch between seller profiles using the nav-bar dropdown and verify dashboard reload, URL persistence, and localStorage persistence",
+          "setupSteps": [
+            "Import a valid CSV with multiple sellers (e.g., Arnold Britto, Gautam Kotwal, Shwetha Vincy)",
+            "Navigate to the Today dashboard for the first seller"
+          ],
+          "assertions": [
+            "The nav-bar dropdown lists all sellers in alphabetical order: Arnold Britto, Gautam Kotwal, Shwetha Vincy",
+            "The dropdown is visible on all pages (dashboard, opportunity list, opportunity detail)",
+            "Selecting 'Gautam Kotwal' from the dropdown reloads the dashboard with Gautam's data",
+            "The URL updates to include ?seller=<gautam_id>",
+            "localStorage stores the selected seller ID as the default",
+            "Navigating to the app URL without ?seller= param loads the seller from localStorage",
+            "Selecting 'Shwetha Vincy' updates both the URL param and localStorage",
+            "The dashboard content (tasks, top deals) reflects the newly selected seller's data"
+          ],
+          "dependencies": [
+            "E2E-001"
+          ]
+        },
+        {
+          "scenarioId": "E2E-009",
+          "scenario": {
+            "id": "E2E-009",
+            "category": "e2e",
+            "critical": true,
+            "scenario": "Export tasks and opportunities as CSV files for selected seller",
+            "acceptance": "Tasks CSV includes Account Name, Opportunity Name, Deal Size, Task Title, Owner, Due Date, Status, Created At. Opportunities CSV sorted by deal_size descending. Files download in browser",
+            "customerWords": "I can export all tasks for the selected seller as a `.csv` file",
+            "sourceSection": "US-6: Export Data",
+            "dependsOn": [
+              "E2E-001",
+              "E2E-004"
+            ]
+          },
+          "testDescription": "Export tasks and opportunities as CSV files for the selected seller, verifying column structure and file download",
+          "setupSteps": [
+            "Import a valid CSV to populate sellers, accounts, and opportunities",
+            "Create several tasks across different opportunities for a specific seller",
+            "Navigate to the application as the target seller"
+          ],
+          "assertions": [
+            "Clicking export tasks triggers a file download in the browser",
+            "The tasks CSV file has headers: Account Name, Opportunity Name, Deal Size, Task Title, Owner, Due Date, Status, Created At",
+            "The tasks CSV contains all tasks across all opportunities for the selected seller",
+            "Deal size in the tasks CSV is a raw number (no $ or comma formatting)",
+            "Null fields in the CSV are exported as empty strings (not the literal 'null')",
+            "The response Content-Type is text/csv",
+            "The Content-Disposition header contains the seller name and date in the filename",
+            "Clicking export opportunities triggers a separate file download",
+            "The opportunities CSV is sorted by deal_size descending",
+            "The opportunities CSV contains columns: Account Name, Opportunity Name, Deal Size, Stage, Close Date, Probability, Next Step, Lead Source, Type, Age, Created Date"
+          ],
+          "dependencies": [
+            "E2E-001",
+            "E2E-004"
+          ]
+        },
+        {
+          "scenarioId": "E2E-010",
+          "scenario": {
+            "id": "E2E-010",
+            "category": "e2e",
+            "critical": true,
+            "scenario": "View opportunity list sorted by deal size with pagination",
+            "acceptance": "Opportunities sorted by deal_size descending, tie-break by name ascending. Deal size formatted as currency. Null deal sizes sort to bottom. Paginate at 25 per page with numbered controls",
+            "customerWords": "List all opportunities for the selected seller, sorted by deal_size descending",
+            "sourceSection": "REQ-009: Opportunity List View",
+            "dependsOn": [
+              "E2E-001"
+            ]
+          },
+          "testDescription": "View the opportunity list sorted by deal size descending with currency formatting, null handling, pagination at 25 per page, and stable tie-breaking",
+          "setupSteps": [
+            "Import a valid CSV with a seller having more than 25 opportunities with varying deal_size values, including some with null deal_size and some with equal deal_size",
+            "Navigate to the opportunity list view for that seller"
+          ],
+          "assertions": [
+            "Opportunities are sorted by deal_size descending (highest value first)",
+            "Opportunities with equal deal_size are tie-broken by opportunity name ascending",
+            "Deal size values are formatted as currency ($X,XXX)",
+            "Opportunities with null deal_size display '—' and are sorted to the bottom of the list",
+            "The first page shows exactly 25 opportunities",
+            "Pagination controls are visible with numbered page buttons and Previous/Next buttons",
+            "Clicking page 2 shows the next set of opportunities maintaining the sort order",
+            "Each opportunity row is clickable and navigates to the opportunity detail page",
+            "The table displays columns: Opportunity Name, Account Name, Deal Size, Stage, Close Date, Task Count"
+          ],
+          "dependencies": [
+            "E2E-001"
+          ]
+        },
+        {
+          "scenarioId": "E2E-011",
+          "scenario": {
+            "id": "E2E-011",
+            "category": "e2e",
+            "critical": true,
+            "scenario": "View opportunity detail page with metadata and task list",
+            "acceptance": "All opportunity fields displayed with null shown as '—'. Metadata section is read-only. Task list sorted by status (open→in_progress→completed), then due_date ascending (nulls last), then created_at",
+            "customerWords": "Top section: opportunity name, account name, deal size, stage, close date, probability, next step, lead source, type. Bottom section: task list with CRUD controls",
+            "sourceSection": "REQ-010: Opportunity Detail Page",
+            "dependsOn": [
+              "E2E-001"
+            ]
+          },
+          "testDescription": "View the opportunity detail page with all metadata fields displayed correctly and task list sorted by status then due_date then created_at",
+          "setupSteps": [
+            "Import a valid CSV with opportunities that have various field values including some null fields",
+            "Create tasks on one opportunity with varying statuses (open, in_progress, completed), due dates (past, future, null), and created_at times",
+            "Navigate to that opportunity's detail page"
+          ],
+          "assertions": [
+            "The top section displays: opportunity name, account name, deal size (currency formatted), stage, close date, probability, next step, lead source, and type",
+            "Null fields in the metadata section display as '—'",
+            "The metadata section is read-only (no edit controls on opportunity fields)",
+            "The bottom section contains a task list and task creation form",
+            "Tasks are sorted first by status: open tasks first, then in_progress, then completed",
+            "Within each status group, tasks are sorted by due_date ascending",
+            "Tasks with null due_date sort last within their status group",
+            "Tasks with the same status and due_date are sorted by created_at ascending as final tie-break",
+            "Each task shows title, owner, due date, and status with appropriate controls (edit, toggle, delete)"
+          ],
+          "dependencies": [
+            "E2E-001"
+          ]
+        },
+        {
+          "scenarioId": "E2E-012",
+          "scenario": {
+            "id": "E2E-012",
+            "category": "e2e",
+            "critical": true,
+            "scenario": "CSV parser auto-detects header row by scanning for ≥3 known keywords, skipping preamble",
+            "acceptance": "Header found by scanning for row with ≥3 known keywords (case-insensitive). First matching row used. All rows above discarded. Currency/percentage/date fields parsed correctly per rules",
+            "customerWords": "The system skips metadata preamble rows and finds the header row automatically",
+            "sourceSection": "REQ-003: CSV Header Detection and Column Mapping",
+            "dependsOn": []
+          },
+          "testDescription": "Verify the CSV parser auto-detects the header row by scanning for ≥3 known keywords, skips preamble rows, and parses currency/percentage/date/boolean fields correctly",
+          "setupSteps": [
+            "Prepare a CSV file with 14 metadata preamble rows (report title, filters, timestamps) followed by a header row containing known keywords (Account Name, Opportunity Name, Total Opportunity Amount, Stage, etc.) and data rows",
+            "Upload the CSV via POST /api/import/preview"
+          ],
+          "assertions": [
+            "The parser scans from row 0 downward and identifies the first row with ≥3 known keywords (case-insensitive) as the header",
+            "All rows above the detected header row are discarded (14 preamble rows skipped)",
+            "Column matching is case-insensitive (e.g., 'account name' matches 'Account Name')",
+            "Currency values like '$1,234,567.00' are parsed as float 1234567.00 after stripping $, commas",
+            "Percentage values like '75%' are stored as 0.75 (stripped % and divided by 100)",
+            "Date 'M/D/YYYY' format (e.g., '3/25/2026') is parsed correctly",
+            "Date 'YYYY-MM-DD' format is parsed correctly",
+            "Date 'D-Mon-YY' format with two-digit year uses pivot: 00-49→2000s, 50-99→1900s",
+            "Boolean field 'Renewal' maps Yes/True/1→true, everything else→false",
+            "Unparseable values for numeric/date fields are stored as null (not rejected)",
+            "The preview response includes correctly typed opportunity objects"
+          ],
+          "dependencies": []
+        },
+        {
+          "scenarioId": "E2E-013",
+          "scenario": {
+            "id": "E2E-013",
+            "category": "e2e",
+            "critical": true,
+            "scenario": "Re-import CSV updates existing records and preserves tasks on upserted opportunities",
+            "acceptance": "Duplicate accounts/opportunities updated by normalized name match. Tasks on updated opportunities preserved unchanged. Absent opportunities not deleted. All-or-nothing transaction",
+            "customerWords": "Upsert updates existing records by name match. Opportunities present in the database but absent from the new CSV are not deleted",
+            "sourceSection": "REQ-005: Import Transaction Safety and Upsert Policy",
+            "dependsOn": [
+              "E2E-001"
+            ]
+          },
+          "testDescription": "Re-import a CSV and verify that existing records are updated by name match, tasks on upserted opportunities are preserved, absent opportunities are not deleted, and the operation is atomic",
+          "setupSteps": [
+            "Import the original CSV to create initial sellers, accounts, and opportunities",
+            "Create tasks on at least 2 existing opportunities",
+            "Prepare a modified CSV where: (a) one existing opportunity has an updated deal_size, (b) one new opportunity is added, (c) one existing opportunity is absent from the new CSV",
+            "Upload and confirm the modified CSV"
+          ],
+          "assertions": [
+            "The existing opportunity with updated deal_size has its deal_size field overwritten in the database",
+            "Tasks attached to the updated opportunity remain unchanged (same id, title, owner, due_date, status)",
+            "The new opportunity from the modified CSV is created as a new record",
+            "The opportunity absent from the new CSV is NOT deleted — it remains in the database with its original data",
+            "Tasks on the absent opportunity remain unchanged",
+            "Account matching is case-insensitive and whitespace-normalized (trimmed, collapsed spaces)",
+            "Opportunity matching is case-insensitive and whitespace-normalized",
+            "The import is all-or-nothing: if any row fails validation, no records are created or updated",
+            "The updated_at timestamp is refreshed on upserted records"
+          ],
+          "dependencies": [
+            "E2E-001"
+          ]
+        },
+        {
+          "scenarioId": "NEG-001",
+          "scenario": {
+            "id": "NEG-001",
+            "category": "negative",
+            "critical": true,
+            "scenario": "Upload non-CSV file and verify rejection with proper error",
+            "acceptance": "Non-CSV file returns {error: 'invalid_file_type', message: 'Only .csv files are accepted'}. File >10MB returns {error: 'file_too_large'}. Empty CSV returns {error: 'empty_file'}",
+            "customerWords": "Reject non-CSV files with error",
+            "sourceSection": "REQ-002: CSV File Upload",
+            "dependsOn": []
+          },
+          "testDescription": "Upload non-CSV files and verify rejection with specific error codes for invalid type, oversized file, and empty CSV",
+          "setupSteps": [
+            "Prepare test files: (a) a .txt file, (b) a .xlsx file, (c) a .csv file larger than 10MB, (d) an empty .csv file (0 bytes)",
+            "Navigate to the import page"
+          ],
+          "assertions": [
+            "Uploading the .txt file returns {error: 'invalid_file_type', message: 'Only .csv files are accepted'}",
+            "Uploading the .xlsx file returns {error: 'invalid_file_type', message: 'Only .csv files are accepted'}",
+            "Uploading the >10MB .csv file returns {error: 'file_too_large'} with HTTP 413",
+            "Uploading the empty .csv file returns {error: 'empty_file', message: 'The uploaded file contains no data'}",
+            "No records are created in the database for any rejected upload",
+            "File type validation checks the .csv extension (case-insensitive), not MIME type"
+          ],
+          "dependencies": []
+        },
+        {
+          "scenarioId": "NEG-002",
+          "scenario": {
+            "id": "NEG-002",
+            "category": "negative",
+            "critical": true,
+            "scenario": "Upload non-UTF-8 encoded file and verify encoding error",
+            "acceptance": "Non-UTF-8 file returns {error: 'unsupported_encoding', message: 'File must be UTF-8 encoded. Please re-export your CSV as UTF-8.'}. BOM marker stripped if present",
+            "customerWords": "Attempt to decode the file as UTF-8. If decoding fails, return error",
+            "sourceSection": "REQ-002: CSV File Upload",
+            "dependsOn": []
+          },
+          "testDescription": "Upload a non-UTF-8 encoded file with .csv extension and verify encoding error response, and verify BOM stripping for valid UTF-8 with BOM",
+          "setupSteps": [
+            "Prepare a .csv file encoded as UTF-16 or Latin-1 with characters that are invalid UTF-8 byte sequences",
+            "Prepare a valid UTF-8 CSV file with a BOM marker (0xEF 0xBB 0xBF) at the start",
+            "Upload each file via POST /api/import/preview"
+          ],
+          "assertions": [
+            "The non-UTF-8 file returns HTTP 400 with {error: 'unsupported_encoding', message: 'File must be UTF-8 encoded. Please re-export your CSV as UTF-8.'}",
+            "No records are created or staged for the non-UTF-8 file",
+            "The UTF-8 file with BOM is accepted and parsed successfully",
+            "The BOM marker is stripped and does not appear as part of the first column header or data"
+          ],
+          "dependencies": []
+        },
+        {
+          "scenarioId": "NEG-003",
+          "scenario": {
+            "id": "NEG-003",
+            "category": "negative",
+            "critical": true,
+            "scenario": "Upload CSV with no recognizable header row",
+            "acceptance": "Returns {error: 'no_header_found', message: 'Could not detect a header row in the CSV'}",
+            "customerWords": "No header row found (no row with ≥3 known keywords): return error",
+            "sourceSection": "REQ-003: CSV Header Detection and Column Mapping",
+            "dependsOn": []
+          },
+          "testDescription": "Upload a CSV where no row contains ≥3 known column keywords and verify the no_header_found error",
+          "setupSteps": [
+            "Prepare a CSV file with rows containing only unrecognized column headers (e.g., 'Foo, Bar, Baz, Qux') and some data rows",
+            "Upload the file via POST /api/import/preview"
+          ],
+          "assertions": [
+            "The response returns HTTP 400 with {error: 'no_header_found', message: 'Could not detect a header row in the CSV'}",
+            "No records are created or staged in the database",
+            "The parser scanned all rows and found none matching the ≥3 known keywords threshold"
+          ],
+          "dependencies": []
+        },
+        {
+          "scenarioId": "NEG-004",
+          "scenario": {
+            "id": "NEG-004",
+            "category": "negative",
+            "critical": true,
+            "scenario": "Upload CSV missing the Opportunity Owner column",
+            "acceptance": "Returns {error: 'missing_owner_column', message: 'CSV must contain an Opportunity Owner column. Re-export from Salesforce with this field included.'}",
+            "customerWords": "If CSV lacks an Opportunity Owner column entirely, return error during preview",
+            "sourceSection": "REQ-004: Seller Auto-Detection from CSV",
+            "dependsOn": []
+          },
+          "testDescription": "Upload a valid CSV that is missing the Opportunity Owner column entirely and verify the missing_owner_column error during preview",
+          "setupSteps": [
+            "Prepare a CSV file with valid headers (Account Name, Opportunity Name, Amount, Stage) but without an 'Opportunity Owner' column",
+            "Upload the file via POST /api/import/preview"
+          ],
+          "assertions": [
+            "The response returns HTTP 400 with {error: 'missing_owner_column', message: \"CSV must contain an 'Opportunity Owner' column. Re-export from Salesforce with this field included.\"}",
+            "The error is returned during the preview step, not during confirm",
+            "No data is staged in the import_staging table"
+          ],
+          "dependencies": []
+        },
+        {
+          "scenarioId": "NEG-005",
+          "scenario": {
+            "id": "NEG-005",
+            "category": "negative",
+            "critical": true,
+            "scenario": "Attempt to create a task with empty or whitespace-only title",
+            "acceptance": "Empty title shows inline validation error. Whitespace-only title rejected. Title >500 chars rejected with 'Title must be 500 characters or fewer'",
+            "customerWords": "Title is required; form shows inline validation error if empty",
+            "sourceSection": "REQ-011: Task Creation (Manual)",
+            "dependsOn": [
+              "E2E-001"
+            ]
+          },
+          "testDescription": "Attempt to create tasks with invalid titles: empty string, whitespace-only, and title exceeding 500 characters",
+          "setupSteps": [
+            "Import a valid CSV and navigate to an opportunity detail page",
+            "Locate the task creation form"
+          ],
+          "assertions": [
+            "Submitting a task with an empty title shows an inline validation error on the title field",
+            "The form does not submit and no network request is made for an empty title",
+            "Submitting a task with title '   ' (whitespace only) is rejected with a validation error",
+            "Submitting a task with a title of 501+ characters returns validation error 'Title must be 500 characters or fewer'",
+            "Submitting a task with exactly 500 characters succeeds",
+            "No task records are created in the database for any of the invalid submissions"
+          ],
+          "dependencies": [
+            "E2E-001"
+          ]
+        },
+        {
+          "scenarioId": "NEG-006",
+          "scenario": {
+            "id": "NEG-006",
+            "category": "negative",
+            "critical": true,
+            "scenario": "Attempt to confirm import with expired, invalid, or already-used token",
+            "acceptance": "Returns HTTP 400 with {error: 'invalid_token', message: 'Import session expired or already confirmed. Please re-upload the CSV.'}",
+            "customerWords": "The token is single-use: on successful confirm, staging rows are deleted and the token cannot be reused",
+            "sourceSection": "REQ-002: CSV File Upload",
+            "dependsOn": [
+              "E2E-001"
+            ]
+          },
+          "testDescription": "Attempt to confirm an import with expired, invalid, or already-used tokens and verify proper error handling",
+          "setupSteps": [
+            "Upload a valid CSV via POST /api/import/preview to obtain an import_token",
+            "Confirm the import using the token via POST /api/import/confirm (consuming the token)",
+            "Wait for or simulate token expiry (>10 minutes) for a second token"
+          ],
+          "assertions": [
+            "POST /api/import/confirm with the already-used token returns HTTP 400 with {error: 'invalid_token', message: 'Import session expired or already confirmed. Please re-upload the CSV.'}",
+            "POST /api/import/confirm with a random UUID returns HTTP 400 with the same invalid_token error",
+            "POST /api/import/confirm with an expired token (>10 minutes old) returns HTTP 400 with the same invalid_token error",
+            "No data is committed to permanent tables for any of these invalid confirm attempts",
+            "Concurrent confirm requests for the same valid token: exactly one succeeds, the other returns the invalid_token error"
+          ],
+          "dependencies": [
+            "E2E-001"
+          ]
+        },
+        {
+          "scenarioId": "NEG-007",
+          "scenario": {
+            "id": "NEG-007",
+            "category": "negative",
+            "critical": true,
+            "scenario": "Navigate to opportunity detail page with invalid ID",
+            "acceptance": "Shows 404 page for nonexistent opportunity ID",
+            "customerWords": "Invalid opportunity ID: show 404 page",
+            "sourceSection": "REQ-010: Opportunity Detail Page",
+            "dependsOn": []
+          },
+          "testDescription": "Navigate to an opportunity detail page using a nonexistent opportunity ID and verify 404 page is shown",
+          "setupSteps": [
+            "Import a valid CSV to populate the database",
+            "Navigate to /opportunity/<nonexistent-uuid> where the UUID does not exist in the opportunities table"
+          ],
+          "assertions": [
+            "The page displays a 404 error page (not a blank page or crash)",
+            "The 404 page does not expose any database internals or stack traces",
+            "The nav-bar with seller dropdown remains visible on the 404 page"
+          ],
+          "dependencies": []
+        },
+        {
+          "scenarioId": "NEG-008",
+          "scenario": {
+            "id": "NEG-008",
+            "category": "negative",
+            "critical": true,
+            "scenario": "Attempt CSV export with invalid seller ID",
+            "acceptance": "Returns HTTP 404 with {error: 'seller_not_found', message: 'Seller not found'} for both tasks and opportunities export endpoints",
+            "customerWords": "Invalid or nonexistent seller_id: return {\"error\": \"seller_not_found\", \"message\": \"Seller not found\"} with HTTP 404",
+            "sourceSection": "REQ-015: CSV Export — Tasks",
+            "dependsOn": []
+          },
+          "testDescription": "Attempt CSV export with a nonexistent or invalid seller ID and verify 404 error response",
+          "setupSteps": [
+            "Import a valid CSV to populate the database",
+            "Note a valid seller ID and a nonexistent UUID"
+          ],
+          "assertions": [
+            "GET /api/export/tasks?seller_id=<nonexistent-uuid> returns HTTP 404 with {error: 'seller_not_found', message: 'Seller not found'}",
+            "GET /api/export/opportunities?seller_id=<nonexistent-uuid> returns HTTP 404 with {error: 'seller_not_found', message: 'Seller not found'}",
+            "The response Content-Type is application/json (not text/csv) for error responses",
+            "No file download is triggered for invalid seller IDs"
+          ],
+          "dependencies": []
+        },
+        {
+          "scenarioId": "INT-001",
+          "scenario": {
+            "id": "INT-001",
+            "category": "integration",
+            "critical": false,
+            "scenario": "Preview/confirm two-step import flow with staging table and token expiry",
+            "acceptance": "Preview returns summary + import_token with staging data. Confirm moves staged data to permanent tables. Cancel/TTL expiry discards staging data. Expiry indicator visible in UI",
+            "customerWords": "Import is a two-request flow: (1) POST /api/import/preview parses and stages data, returns summary + import_token; (2) POST /api/import/confirm with import_token moves staged data to permanent tables",
+            "sourceSection": "REQ-006: Import Summary Display",
+            "dependsOn": []
+          },
+          "testDescription": "Verify the two-step import flow with staging table, token lifecycle, and TTL expiry behavior",
+          "setupSteps": [
+            "Start with an empty database",
+            "Upload a valid CSV via POST /api/import/preview"
+          ],
+          "assertions": [
+            "Preview response includes a summary object with seller count, account count, opportunity count, and total_pipeline_value",
+            "Preview response includes an import_token (UUID format)",
+            "Parsed data is stored in the import_staging table keyed by import_token with a created_at timestamp",
+            "No records exist in the permanent sellers, accounts, or opportunities tables after preview only",
+            "POST /api/import/confirm with the valid token moves staged data to permanent tables",
+            "After successful confirm, the import_staging rows for that token are deleted",
+            "The token cannot be reused after successful confirm",
+            "If the user does not confirm within 10 minutes, the staging data is eligible for cleanup",
+            "A startup cleanup job deletes all staging rows older than 10 minutes",
+            "The UI shows a visible expiry indicator (countdown or 'expires in ~N minutes')"
+          ],
+          "dependencies": []
+        },
+        {
+          "scenarioId": "INT-002",
+          "scenario": {
+            "id": "INT-002",
+            "category": "integration",
+            "critical": false,
+            "scenario": "Page views logged server-side without blocking page render",
+            "acceptance": "Every page render logs to page_views table (id, seller_id, page, viewed_at). Insert failures do not block page response. Null seller_id when no seller selected",
+            "customerWords": "Log every page view with seller ID and timestamp to measure adoption",
+            "sourceSection": "REQ-017: Page View Tracking",
+            "dependsOn": [
+              "E2E-001"
+            ]
+          },
+          "testDescription": "Verify page views are logged server-side on every page render without blocking the page response",
+          "setupSteps": [
+            "Import a valid CSV and select a seller",
+            "Clear or note the current state of the page_views table",
+            "Navigate to multiple pages: Today dashboard, opportunity list, an opportunity detail page"
+          ],
+          "assertions": [
+            "Each page navigation inserts a row into the page_views table",
+            "Each page_view row contains: id (text), seller_id (text, matching selected seller), page (text, matching the page path), viewed_at (ISO 8601 timestamp)",
+            "Page renders are not delayed or blocked by page_view insert operations",
+            "If the page_views insert fails (simulate by corrupting table), the page still renders normally",
+            "Navigating to the landing page with no seller selected logs a page_view with seller_id = null",
+            "The page_views table correctly tracks the chronological order of page visits"
+          ],
+          "dependencies": [
+            "E2E-001"
+          ]
+        },
+        {
+          "scenarioId": "INT-003",
+          "scenario": {
+            "id": "INT-003",
+            "category": "integration",
+            "critical": false,
+            "scenario": "Health check endpoint responds correctly without database query",
+            "acceptance": "GET /api/health returns {status: 'ok', timestamp: ISO8601} with HTTP 200. Responds within 100ms. No database query",
+            "customerWords": "GET /api/health — returns {\"status\": \"ok\", \"timestamp\": \"<ISO 8601>\"} with HTTP 200",
+            "sourceSection": "REQ-021: Health Check Endpoint",
+            "dependsOn": []
+          },
+          "testDescription": "Verify the health check endpoint responds correctly, quickly, and without database dependency",
+          "setupSteps": [
+            "Start the application (database state is irrelevant)"
+          ],
+          "assertions": [
+            "GET /api/health returns HTTP 200",
+            "Response body is {status: 'ok', timestamp: '<ISO 8601 string>'}",
+            "The timestamp is a valid ISO 8601 datetime string",
+            "Response time is under 100ms",
+            "Content-Type is application/json",
+            "The endpoint does not execute any database queries (verify by monitoring SQLite or mocking the DB layer to throw — health should still return 200)"
+          ],
+          "dependencies": []
+        },
+        {
+          "scenarioId": "INT-004",
+          "scenario": {
+            "id": "INT-004",
+            "category": "integration",
+            "critical": false,
+            "scenario": "All API errors return canonical JSON error shape",
+            "acceptance": "API routes return {error: '<snake_case>', message: '<description>'} with correct HTTP status codes (400/404/413/500). Server actions return {success: false, error, message}. No stack traces in production",
+            "customerWords": "Every error response from `/api/*` routes uses this shape",
+            "sourceSection": "REQ-018: Canonical Error Response Shape",
+            "dependsOn": []
+          },
+          "testDescription": "Verify all API error responses use the canonical JSON shape with correct HTTP status codes and no stack traces",
+          "setupSteps": [
+            "Prepare requests that trigger various error conditions across different API routes",
+            "Set NODE_ENV to production to verify no stack traces leak"
+          ],
+          "assertions": [
+            "POST /api/import/preview with invalid file returns {error: '<snake_case>', message: '<description>'} with HTTP 400",
+            "GET /api/export/tasks?seller_id=invalid returns {error: 'seller_not_found', message: 'Seller not found'} with HTTP 404",
+            "POST /api/import/preview with >10MB file returns error with HTTP 413",
+            "Server action failures return {success: false, error: '<code>', message: '<description>'}",
+            "No error response in production contains stack traces or internal implementation details",
+            "All error responses have Content-Type: application/json",
+            "Error codes use snake_case format consistently across all endpoints"
+          ],
+          "dependencies": []
+        },
+        {
+          "scenarioId": "BND-001",
+          "scenario": {
+            "id": "BND-001",
+            "category": "boundary",
+            "critical": false,
+            "scenario": "Parse currency, percentage, date, and boolean values from CSV with various formats",
+            "acceptance": "Currency: strip symbols/commas, parse as float. Percentage: strip %, divide by 100. Dates: parse M/D/YYYY, YYYY-MM-DD, MM/DD/YYYY, D-Mon-YY with two-digit year pivot (00-49→2000s, 50-99→1900s). Boolean: Yes/True/1→true, else false. Unparseable values stored as null",
+            "customerWords": "Currency fields: strip `$`, `USD`, `EUR`, `£`, commas → parse as float",
+            "sourceSection": "REQ-003: CSV Header Detection and Column Mapping",
+            "dependsOn": []
+          },
+          "testDescription": "Verify correct parsing of currency, percentage, date, and boolean values from CSV including edge cases and format variations",
+          "setupSteps": [
+            "Prepare a CSV with rows containing: (a) currency values: '$1,234,567.00', 'USD 500', '£1000', '0', empty, 'abc', (b) percentage values: '75%', '0%', '100%', empty, (c) date values: '3/25/2026', '2026-03-25', '03/25/2026', '25-Mar-26', '15-Jan-99', '1-Feb-05', empty, 'not-a-date', (d) boolean values: 'Yes', 'True', '1', 'No', 'False', '0', '', 'maybe'",
+            "Upload the CSV via POST /api/import/preview"
+          ],
+          "assertions": [
+            "Currency '$1,234,567.00' parses to float 1234567.00",
+            "Currency 'USD 500' parses to float 500.00",
+            "Currency '£1000' parses to float 1000.00",
+            "Currency 'abc' (non-numeric after stripping) stores as null",
+            "Empty currency field stores as null",
+            "Percentage '75%' stores as 0.75",
+            "Percentage '100%' stores as 1.0",
+            "Percentage '0%' stores as 0.0",
+            "Date '3/25/2026' (M/D/YYYY) parses to '2026-03-25'",
+            "Date '2026-03-25' (YYYY-MM-DD) parses to '2026-03-25'",
+            "Date '03/25/2026' (MM/DD/YYYY) parses to '2026-03-25'",
+            "Date '25-Mar-26' (D-Mon-YY) parses to '2026-03-25' (26→2026 per pivot rule 00-49→2000s)",
+            "Date '15-Jan-99' parses to '1999-01-15' (99→1999 per pivot rule 50-99→1900s)",
+            "Date '1-Feb-05' parses to '2005-02-01' (05→2005 per pivot rule)",
+            "Date 'not-a-date' stores as null",
+            "Boolean 'Yes' stores as true; 'True' stores as true; '1' stores as true",
+            "Boolean 'No' stores as false; 'False' stores as false; '0' stores as false; '' stores as false; 'maybe' stores as false"
+          ],
+          "dependencies": []
+        },
+        {
+          "scenarioId": "BND-002",
+          "scenario": {
+            "id": "BND-002",
+            "category": "boundary",
+            "critical": false,
+            "scenario": "Handle invalid seller ID in URL and missing localStorage gracefully",
+            "acceptance": "Invalid seller_id in URL redirects to localStorage default, then first alphabetically. No sellers in DB redirects to import empty state. localStorage unavailable falls back to first alphabetically",
+            "customerWords": "Invalid seller ID in URL: redirect to default seller (localStorage → first alphabetically)",
+            "sourceSection": "REQ-007: Seller Selector Navigation",
+            "dependsOn": [
+              "E2E-001"
+            ]
+          },
+          "testDescription": "Handle invalid seller ID in URL, missing localStorage, and no-sellers-in-DB edge cases for seller navigation",
+          "setupSteps": [
+            "Import a valid CSV to populate sellers",
+            "Note a valid seller ID and the first seller alphabetically"
+          ],
+          "assertions": [
+            "Navigating with ?seller=<invalid-uuid> redirects to the seller stored in localStorage",
+            "If localStorage has a valid seller ID, that seller's dashboard loads",
+            "If localStorage is empty or has an invalid ID, redirects to the first seller alphabetically",
+            "With no sellers in the database (empty DB), navigating to any page redirects to the import empty state page",
+            "The empty state page shows an 'Add data' CTA with plus icon and file picker, not an empty dropdown",
+            "In private browsing mode (localStorage unavailable), the app falls back to first seller alphabetically without throwing an error"
+          ],
+          "dependencies": [
+            "E2E-001"
+          ]
+        },
+        {
+          "scenarioId": "BND-003",
+          "scenario": {
+            "id": "BND-003",
+            "category": "boundary",
+            "critical": false,
+            "scenario": "CSV export prevents formula injection in cell values",
+            "acceptance": "Values starting with =, +, -, @, tab, or carriage return are prefixed with single quote in exported CSV. Null fields exported as empty string. Deal size as raw number. Commas in titles properly quoted per RFC 4180",
+            "customerWords": "Cell values beginning with `=`, `+`, `-`, `@`, `\\t`, `\\r` are prefixed with a single quote",
+            "sourceSection": "REQ-015: CSV Export — Tasks",
+            "dependsOn": [
+              "E2E-009"
+            ]
+          },
+          "testDescription": "Verify CSV export prevents formula injection by prefixing dangerous characters and handles RFC 4180 quoting correctly",
+          "setupSteps": [
+            "Import a valid CSV and create tasks with titles containing potentially dangerous values: '=SUM(A1:A10)', '+cmd|open', '-system()', '@import', a title starting with tab character, a title starting with carriage return",
+            "Create a task with a comma in the title: 'Follow up, send email'",
+            "Create a task with a null due_date",
+            "Export tasks CSV for the seller"
+          ],
+          "assertions": [
+            "Task title '=SUM(A1:A10)' is exported as \"'=SUM(A1:A10)\" (prefixed with single quote)",
+            "Task title '+cmd|open' is exported with a leading single quote prefix",
+            "Task title '-system()' is exported with a leading single quote prefix",
+            "Task title '@import' is exported with a leading single quote prefix",
+            "Task title starting with tab is exported with a leading single quote prefix",
+            "Task title starting with carriage return is exported with a leading single quote prefix",
+            "Task title 'Follow up, send email' is properly quoted per RFC 4180 (enclosed in double quotes)",
+            "Null fields are exported as empty strings (no 'null' literal)",
+            "Deal size is exported as a raw number without currency formatting"
+          ],
+          "dependencies": [
+            "E2E-009"
+          ]
+        },
+        {
+          "scenarioId": "BND-004",
+          "scenario": {
+            "id": "BND-004",
+            "category": "boundary",
+            "critical": false,
+            "scenario": "Rapid toggle clicks are debounced to prevent double-toggle",
+            "acceptance": "Toggle debounced at ≥300ms. Toggle disabled while server action in-flight. Task in 'in_progress' goes directly to 'completed' on toggle",
+            "customerWords": "Rapid double-click: debounce (≥300ms) to prevent double-toggle; disable toggle while in-flight",
+            "sourceSection": "REQ-013: Task Completion Toggle",
+            "dependsOn": [
+              "E2E-004"
+            ]
+          },
+          "testDescription": "Verify rapid toggle clicks are debounced at ≥300ms and the toggle is disabled while the server action is in-flight",
+          "setupSteps": [
+            "Import a valid CSV and create a task with status 'open'",
+            "Navigate to the opportunity detail page containing the task"
+          ],
+          "assertions": [
+            "Clicking the toggle rapidly twice within 300ms results in only one status change (not a double-toggle back to original)",
+            "The toggle control is visually disabled (unclickable) while the server action is in-flight",
+            "After the server action completes, the toggle becomes clickable again",
+            "A task with status 'in_progress' goes directly to 'completed' on toggle (does not pass through 'open')",
+            "The debounce interval is at least 300ms between accepted toggle actions",
+            "The final database state after rapid clicking is consistent with exactly one toggle operation"
+          ],
+          "dependencies": [
+            "E2E-004"
+          ]
+        },
+        {
+          "scenarioId": "BND-005",
+          "scenario": {
+            "id": "BND-005",
+            "category": "boundary",
+            "critical": false,
+            "scenario": "Seller matching normalizes whitespace and is case-insensitive",
+            "acceptance": "Extra whitespace collapsed to single spaces. Matching is case-insensitive and trimmed. Empty owner field creates 'Unassigned' seller. New unrecognized names auto-create seller records",
+            "customerWords": "Owner name has extra whitespace (\"Arnold  Britto\"): normalize to single spaces before matching",
+            "sourceSection": "REQ-004: Seller Auto-Detection from CSV",
+            "dependsOn": []
+          },
+          "testDescription": "Verify seller matching normalizes whitespace, is case-insensitive, handles empty owner fields, and auto-creates new sellers",
+          "setupSteps": [
+            "Prepare a CSV with Opportunity Owner values: 'Arnold Britto', 'arnold britto', 'Arnold  Britto' (double space), '  Arnold Britto  ' (leading/trailing spaces), '' (empty), 'New Seller Name'",
+            "Upload via POST /api/import/preview"
+          ],
+          "assertions": [
+            "'Arnold Britto', 'arnold britto', 'Arnold  Britto', and '  Arnold Britto  ' all match to the same single seller record",
+            "Extra whitespace is collapsed to single spaces before matching",
+            "Matching is case-insensitive and trimmed",
+            "The empty owner field row is associated with a seller named 'Unassigned'",
+            "'New Seller Name' (unrecognized) auto-creates a new seller record with that name and no email",
+            "After import, the sellers table contains exactly: Arnold Britto, Unassigned, and New Seller Name (deduplicated)"
+          ],
+          "dependencies": []
+        },
+        {
+          "scenarioId": "BND-006",
+          "scenario": {
+            "id": "BND-006",
+            "category": "boundary",
+            "critical": false,
+            "scenario": "Dashboard empty states for sellers with no tasks or no opportunities",
+            "acceptance": "No tasks: shows 'No tasks yet — import a CSV and create tasks to see your daily priorities'. No opportunities: shows 'No opportunities found — import a CSV to get started'. 1-4 opportunities: Top deals shows all (fewer than 5 is valid)",
+            "customerWords": "Seller has no tasks: show \"No tasks yet — import a CSV and create tasks to see your daily priorities\"",
+            "sourceSection": "REQ-008: \"Today\" Dashboard",
+            "dependsOn": [
+              "E2E-001"
+            ]
+          },
+          "testDescription": "Verify dashboard empty states for sellers with no tasks, no opportunities, and fewer than 5 opportunities",
+          "setupSteps": [
+            "Import a CSV that creates multiple sellers",
+            "Ensure one seller has opportunities but no tasks",
+            "Ensure one seller has no opportunities at all (create a seller with no CSV rows — e.g., via a row with empty opportunity data or manually)",
+            "Ensure one seller has exactly 3 opportunities with tasks",
+            "Navigate to each seller's Today dashboard"
+          ],
+          "assertions": [
+            "Seller with no tasks shows the message: 'No tasks yet — import a CSV and create tasks to see your daily priorities'",
+            "Seller with no opportunities shows the message: 'No opportunities found — import a CSV to get started'",
+            "Seller with 3 opportunities shows all 3 in the Top Deals section (fewer than 5 is valid, no error)",
+            "The Top Deals section does not show placeholder rows or 'no data' for the missing 2 slots",
+            "The task sections (overdue, this week, unscheduled) show appropriate empty states when no tasks match their criteria"
+          ],
+          "dependencies": [
+            "E2E-001"
+          ]
+        }
+      ],
+      "executionOrder": [
+        "BND-001",
+        "BND-005",
+        "E2E-001",
+        "BND-002",
+        "BND-006",
+        "E2E-002",
+        "E2E-003",
+        "E2E-004",
+        "BND-004",
+        "E2E-005",
+        "E2E-006",
+        "E2E-007",
+        "E2E-008",
+        "E2E-009",
+        "BND-003",
+        "E2E-010",
+        "E2E-011",
+        "E2E-012",
+        "E2E-013",
+        "INT-001",
+        "INT-002",
+        "INT-003",
+        "INT-004",
+        "NEG-001",
+        "NEG-002",
+        "NEG-003",
+        "NEG-004",
+        "NEG-005",
+        "NEG-006",
+        "NEG-007",
+        "NEG-008"
+      ],
+      "markdown": "# Acceptance Test Plan\n\n## Execution Order\n\n1. BND-001\n2. BND-005\n3. E2E-001\n4. BND-002\n5. BND-006\n6. E2E-002\n7. E2E-003\n8. E2E-004\n9. BND-004\n10. E2E-005\n11. E2E-006\n12. E2E-007\n13. E2E-008\n14. E2E-009\n15. BND-003\n16. E2E-010\n17. E2E-011\n18. E2E-012\n19. E2E-013\n20. INT-001\n21. INT-002\n22. INT-003\n23. INT-004\n24. NEG-001\n25. NEG-002\n26. NEG-003\n27. NEG-004\n28. NEG-005\n29. NEG-006\n30. NEG-007\n31. NEG-008\n\n## E2E Scenarios\n\n### E2E-001: Upload a valid Salesforce CSV file, verify the import summary is displayed with correct counts, confirm the import, and verify redirect to Today dashboard\n\n**Scenario:** Upload a valid Salesforce CSV file and see import summary before confirming\n**Acceptance:** User uploads CSV, sees summary (seller count, account count, opportunity count, total pipeline value), confirms, and is redirected to Today dashboard\n**Critical:** Yes\n\n**Setup:**\n- Start the application with an empty database (no sellers, accounts, or opportunities)\n- Prepare a valid CSV file matching the sample-data.csv format (107 rows, 14 metadata preamble rows, header at row 15, data starting at row 16)\n- Navigate to the application root URL\n- Click the 'Add data' CTA or import button to open the file picker\n- Select and upload the prepared CSV file\n\n**Assertions:**\n- POST /api/import/preview returns HTTP 200 with a JSON response containing seller_count, account_count, opportunity_count, and total_pipeline_value fields\n- The import summary UI displays the correct number of sellers detected from the Opportunity Owner column\n- The import summary UI displays the correct number of unique accounts\n- The import summary UI displays the correct number of opportunities (107)\n- The total pipeline value is displayed formatted as currency with $ and comma separators (approximately $47M)\n- A 'Confirm Import' button and a 'Cancel' button are visible\n- After clicking 'Confirm Import', POST /api/import/confirm returns HTTP 200 with counts matching the preview\n- After confirmation, the browser redirects to the Today dashboard page for the first seller alphabetically\n- The URL contains a ?seller=<id> query parameter\n- The sellers, accounts, and opportunities tables in the database contain the expected number of records\n\n### E2E-002: Verify the first-run empty state experience shows an import CTA, and after CSV import sellers are auto-created from the Opportunity Owner column with redirect to the first seller alphabetically\n\n**Scenario:** First-run experience shows empty state with import CTA, sellers created only after CSV import\n**Acceptance:** On first run, app shows full-page empty state with 'Add data' CTA. After CSV import, sellers table is populated from Opportunity Owner column. Redirect to first seller's dashboard alphabetically\n**Critical:** Yes\n\n**Setup:**\n- Start the application with a fresh empty database (delete or reset sales-tasks.db)\n- Navigate to the application root URL\n\n**Assertions:**\n- The sellers table in the database is empty on first run\n- The application displays a full-page empty state (not an empty dashboard or empty dropdown)\n- An 'Add data' CTA with a plus icon is visible that opens a file picker\n- No seller dropdown is populated (no sellers exist)\n- After uploading and confirming a valid CSV with 3 Opportunity Owners (Arnold Britto, Shwetha Vincy, Gautam Kotwal), exactly 3 seller records are created in the sellers table\n- Seller names match the Opportunity Owner column values from the CSV\n- After import, the browser redirects to the first seller's dashboard alphabetically (Arnold Britto)\n- The seller dropdown now lists all 3 sellers in alphabetical order\n\n### E2E-003: Verify the Today dashboard displays four sections (overdue tasks, due this week, unscheduled, top 5 deals) with correct task categorization, styling, and deal sorting\n\n**Scenario:** Today dashboard displays four sections with correct task categorization and top deals\n**Acceptance:** Dashboard shows overdue tasks styled red, tasks due this week, unscheduled tasks with 'No due date' label, and top 5 opportunities by deal_size descending. Each item links to opportunity detail page\n**Critical:** Yes\n\n**Setup:**\n- Import a valid CSV to populate sellers, accounts, and opportunities\n- Create tasks with various states: (a) task with due_date in the past and status 'open' (overdue), (b) task with due_date within the current ISO week and status 'open' (due this week), (c) task with due_date NULL and status 'open' (unscheduled), (d) task with status 'completed' (should not appear in task sections)\n- Ensure the selected seller has at least 5 opportunities with varying deal_size values\n- Navigate to the Today dashboard for the selected seller\n\n**Assertions:**\n- The dashboard contains four distinct sections: overdue tasks, tasks due this week, unscheduled tasks, and top deals\n- Overdue tasks section shows only tasks where due_date < today AND status ≠ completed\n- Overdue tasks are styled with red coloring\n- Each overdue task displays: opportunity name, task title, owner, and days overdue count\n- Tasks due this week section shows tasks where due_date is between today and end of current ISO week (Sunday) AND status ≠ completed\n- Each 'this week' task displays: opportunity name, task title, owner, and due date\n- Unscheduled tasks section shows tasks where due_date IS NULL AND status ≠ completed\n- Each unscheduled task displays: opportunity name, task title, owner, and 'No due date' label\n- Completed tasks do not appear in any of the three task sections\n- Top deals section shows exactly 5 opportunities sorted by deal_size descending\n- Each top deal displays: opportunity name, account name, deal size (formatted as currency), and stage\n- Tie-breaking for equal deal_size is by opportunity name ascending\n- Each task item and each deal item links to the corresponding opportunity detail page\n\n**Dependencies:** E2E-001\n\n### E2E-004: Create a task on an opportunity detail page with required title and optional fields, verify it appears immediately in the task list\n\n**Scenario:** Create a task on an opportunity detail page with required and optional fields\n**Acceptance:** Task created with title (required), optional owner/due_date/status. Task appears immediately in task list. Missing optional fields displayed as '—'\n**Critical:** Yes\n\n**Setup:**\n- Import a valid CSV to populate data\n- Navigate to an opportunity detail page for a known opportunity\n- Locate the 'Add Task' form on the page\n\n**Assertions:**\n- The task creation form contains fields: title (text input), owner (text input), due_date (date picker), status (dropdown with options: open, in_progress, completed)\n- Status dropdown defaults to 'open'\n- Submitting with a valid title creates the task and returns {success: true, task: {...}}\n- The newly created task appears immediately in the task list without a full page reload (revalidatePath triggers refresh)\n- The task's created_at and updated_at timestamps are set to current UTC time\n- Creating a task with only the title (leaving owner, due_date empty) succeeds\n- Missing optional fields (owner, due_date) are displayed as '—' in the task list\n- The submit button is disabled while the server action is in-flight to prevent duplicate creation\n\n**Dependencies:** E2E-001\n\n### E2E-005: Edit a task field inline by clicking on it, verify save on blur/Enter only when value changed, and revert on Escape\n\n**Scenario:** Edit a task field inline, save on blur/Enter, revert on Escape\n**Acceptance:** Clicking a task field transforms it to input. Enter/blur saves only if value changed. Escape reverts. updated_at timestamp updates on edit\n**Critical:** Yes\n\n**Setup:**\n- Import a valid CSV and create a task with title 'Original Title', owner 'Alice', due_date '2026-04-15', status 'open'\n- Navigate to the opportunity detail page containing the task\n- Note the task's current updated_at timestamp\n\n**Assertions:**\n- Clicking on the task title field transforms it into an editable text input with the current value\n- Changing the title to 'Updated Title' and pressing Enter saves the change\n- After Enter save, the field displays 'Updated Title' and the database record is updated\n- The updated_at timestamp is newer than the original timestamp after a successful edit\n- Clicking on the owner field, changing it to 'Bob', and clicking away (blur) saves the change\n- Clicking on a field and pressing Escape reverts to the previous value without saving\n- Clicking on a field, making no changes, and blurring does NOT trigger a save (no network request)\n- The server action validates the edited field using the same rules as creation (e.g., title 1-500 chars)\n\n**Dependencies:** E2E-004\n\n### E2E-006: Toggle task completion status and verify visual distinction (strikethrough/muted), sorting to bottom, and toggle-back behavior\n\n**Scenario:** Toggle task completion status and verify visual distinction\n**Acceptance:** Toggling marks task as completed with strikethrough/muted styling. Completed tasks remain visible, sorted to bottom. Toggling back restores normal styling\n**Critical:** Yes\n\n**Setup:**\n- Import a valid CSV and create multiple tasks on one opportunity: (a) 'Task A' with status 'open', (b) 'Task B' with status 'open', (c) 'Task C' with status 'in_progress'\n- Navigate to the opportunity detail page\n\n**Assertions:**\n- Toggling 'Task A' to completed changes its status to 'completed' in the database\n- Completed 'Task A' renders with strikethrough text and muted (gray) styling\n- Completed 'Task A' remains visible in the task list (not hidden)\n- Completed tasks are sorted to the bottom of the task list (after open and in_progress tasks)\n- Toggling 'Task A' back to open restores normal styling (no strikethrough, no muted color)\n- After toggle-back, 'Task A' status is 'open' in the database\n- Toggling 'Task C' (in_progress) to completed goes directly to 'completed' (skips open)\n- Toggling a completed task that was previously 'in_progress' restores it to 'open' (not back to in_progress)\n\n**Dependencies:** E2E-004\n\n### E2E-007: Delete a task via the delete button with confirmation dialog, verify dialog content, confirm deletes, cancel preserves\n\n**Scenario:** Delete a task with confirmation dialog\n**Acceptance:** Delete button shows confirmation dialog with task title. Confirm deletes task and refreshes list. Cancel dismisses dialog without changes\n**Critical:** Yes\n\n**Setup:**\n- Import a valid CSV and create a task with title 'Task to Delete' on an opportunity\n- Navigate to the opportunity detail page containing the task\n\n**Assertions:**\n- Clicking the delete button on 'Task to Delete' shows a confirmation dialog\n- The dialog text reads: \"Delete task 'Task to Delete'? This cannot be undone.\"\n- Clicking 'Cancel' on the dialog dismisses it without deleting the task\n- The task remains in the list and in the database after cancel\n- Clicking the delete button again and then clicking 'Confirm' deletes the task\n- After confirmation, the task is removed from the database\n- The task list refreshes and the deleted task no longer appears\n- The dialog traps focus and is dismissible via Escape key\n\n**Dependencies:** E2E-004\n\n### E2E-008: Switch between seller profiles using the nav-bar dropdown and verify dashboard reload, URL persistence, and localStorage persistence\n\n**Scenario:** Switch between seller profiles using nav-bar dropdown\n**Acceptance:** Dropdown lists all sellers alphabetically. Selecting a seller reloads dashboard. Selected seller persists in URL param (?seller=<id>) and localStorage\n**Critical:** Yes\n\n**Setup:**\n- Import a valid CSV with multiple sellers (e.g., Arnold Britto, Gautam Kotwal, Shwetha Vincy)\n- Navigate to the Today dashboard for the first seller\n\n**Assertions:**\n- The nav-bar dropdown lists all sellers in alphabetical order: Arnold Britto, Gautam Kotwal, Shwetha Vincy\n- The dropdown is visible on all pages (dashboard, opportunity list, opportunity detail)\n- Selecting 'Gautam Kotwal' from the dropdown reloads the dashboard with Gautam's data\n- The URL updates to include ?seller=<gautam_id>\n- localStorage stores the selected seller ID as the default\n- Navigating to the app URL without ?seller= param loads the seller from localStorage\n- Selecting 'Shwetha Vincy' updates both the URL param and localStorage\n- The dashboard content (tasks, top deals) reflects the newly selected seller's data\n\n**Dependencies:** E2E-001\n\n### E2E-009: Export tasks and opportunities as CSV files for the selected seller, verifying column structure and file download\n\n**Scenario:** Export tasks and opportunities as CSV files for selected seller\n**Acceptance:** Tasks CSV includes Account Name, Opportunity Name, Deal Size, Task Title, Owner, Due Date, Status, Created At. Opportunities CSV sorted by deal_size descending. Files download in browser\n**Critical:** Yes\n\n**Setup:**\n- Import a valid CSV to populate sellers, accounts, and opportunities\n- Create several tasks across different opportunities for a specific seller\n- Navigate to the application as the target seller\n\n**Assertions:**\n- Clicking export tasks triggers a file download in the browser\n- The tasks CSV file has headers: Account Name, Opportunity Name, Deal Size, Task Title, Owner, Due Date, Status, Created At\n- The tasks CSV contains all tasks across all opportunities for the selected seller\n- Deal size in the tasks CSV is a raw number (no $ or comma formatting)\n- Null fields in the CSV are exported as empty strings (not the literal 'null')\n- The response Content-Type is text/csv\n- The Content-Disposition header contains the seller name and date in the filename\n- Clicking export opportunities triggers a separate file download\n- The opportunities CSV is sorted by deal_size descending\n- The opportunities CSV contains columns: Account Name, Opportunity Name, Deal Size, Stage, Close Date, Probability, Next Step, Lead Source, Type, Age, Created Date\n\n**Dependencies:** E2E-001, E2E-004\n\n### E2E-010: View the opportunity list sorted by deal size descending with currency formatting, null handling, pagination at 25 per page, and stable tie-breaking\n\n**Scenario:** View opportunity list sorted by deal size with pagination\n**Acceptance:** Opportunities sorted by deal_size descending, tie-break by name ascending. Deal size formatted as currency. Null deal sizes sort to bottom. Paginate at 25 per page with numbered controls\n**Critical:** Yes\n\n**Setup:**\n- Import a valid CSV with a seller having more than 25 opportunities with varying deal_size values, including some with null deal_size and some with equal deal_size\n- Navigate to the opportunity list view for that seller\n\n**Assertions:**\n- Opportunities are sorted by deal_size descending (highest value first)\n- Opportunities with equal deal_size are tie-broken by opportunity name ascending\n- Deal size values are formatted as currency ($X,XXX)\n- Opportunities with null deal_size display '—' and are sorted to the bottom of the list\n- The first page shows exactly 25 opportunities\n- Pagination controls are visible with numbered page buttons and Previous/Next buttons\n- Clicking page 2 shows the next set of opportunities maintaining the sort order\n- Each opportunity row is clickable and navigates to the opportunity detail page\n- The table displays columns: Opportunity Name, Account Name, Deal Size, Stage, Close Date, Task Count\n\n**Dependencies:** E2E-001\n\n### E2E-011: View the opportunity detail page with all metadata fields displayed correctly and task list sorted by status then due_date then created_at\n\n**Scenario:** View opportunity detail page with metadata and task list\n**Acceptance:** All opportunity fields displayed with null shown as '—'. Metadata section is read-only. Task list sorted by status (open→in_progress→completed), then due_date ascending (nulls last), then created_at\n**Critical:** Yes\n\n**Setup:**\n- Import a valid CSV with opportunities that have various field values including some null fields\n- Create tasks on one opportunity with varying statuses (open, in_progress, completed), due dates (past, future, null), and created_at times\n- Navigate to that opportunity's detail page\n\n**Assertions:**\n- The top section displays: opportunity name, account name, deal size (currency formatted), stage, close date, probability, next step, lead source, and type\n- Null fields in the metadata section display as '—'\n- The metadata section is read-only (no edit controls on opportunity fields)\n- The bottom section contains a task list and task creation form\n- Tasks are sorted first by status: open tasks first, then in_progress, then completed\n- Within each status group, tasks are sorted by due_date ascending\n- Tasks with null due_date sort last within their status group\n- Tasks with the same status and due_date are sorted by created_at ascending as final tie-break\n- Each task shows title, owner, due date, and status with appropriate controls (edit, toggle, delete)\n\n**Dependencies:** E2E-001\n\n### E2E-012: Verify the CSV parser auto-detects the header row by scanning for ≥3 known keywords, skips preamble rows, and parses currency/percentage/date/boolean fields correctly\n\n**Scenario:** CSV parser auto-detects header row by scanning for ≥3 known keywords, skipping preamble\n**Acceptance:** Header found by scanning for row with ≥3 known keywords (case-insensitive). First matching row used. All rows above discarded. Currency/percentage/date fields parsed correctly per rules\n**Critical:** Yes\n\n**Setup:**\n- Prepare a CSV file with 14 metadata preamble rows (report title, filters, timestamps) followed by a header row containing known keywords (Account Name, Opportunity Name, Total Opportunity Amount, Stage, etc.) and data rows\n- Upload the CSV via POST /api/import/preview\n\n**Assertions:**\n- The parser scans from row 0 downward and identifies the first row with ≥3 known keywords (case-insensitive) as the header\n- All rows above the detected header row are discarded (14 preamble rows skipped)\n- Column matching is case-insensitive (e.g., 'account name' matches 'Account Name')\n- Currency values like '$1,234,567.00' are parsed as float 1234567.00 after stripping $, commas\n- Percentage values like '75%' are stored as 0.75 (stripped % and divided by 100)\n- Date 'M/D/YYYY' format (e.g., '3/25/2026') is parsed correctly\n- Date 'YYYY-MM-DD' format is parsed correctly\n- Date 'D-Mon-YY' format with two-digit year uses pivot: 00-49→2000s, 50-99→1900s\n- Boolean field 'Renewal' maps Yes/True/1→true, everything else→false\n- Unparseable values for numeric/date fields are stored as null (not rejected)\n- The preview response includes correctly typed opportunity objects\n\n### E2E-013: Re-import a CSV and verify that existing records are updated by name match, tasks on upserted opportunities are preserved, absent opportunities are not deleted, and the operation is atomic\n\n**Scenario:** Re-import CSV updates existing records and preserves tasks on upserted opportunities\n**Acceptance:** Duplicate accounts/opportunities updated by normalized name match. Tasks on updated opportunities preserved unchanged. Absent opportunities not deleted. All-or-nothing transaction\n**Critical:** Yes\n\n**Setup:**\n- Import the original CSV to create initial sellers, accounts, and opportunities\n- Create tasks on at least 2 existing opportunities\n- Prepare a modified CSV where: (a) one existing opportunity has an updated deal_size, (b) one new opportunity is added, (c) one existing opportunity is absent from the new CSV\n- Upload and confirm the modified CSV\n\n**Assertions:**\n- The existing opportunity with updated deal_size has its deal_size field overwritten in the database\n- Tasks attached to the updated opportunity remain unchanged (same id, title, owner, due_date, status)\n- The new opportunity from the modified CSV is created as a new record\n- The opportunity absent from the new CSV is NOT deleted — it remains in the database with its original data\n- Tasks on the absent opportunity remain unchanged\n- Account matching is case-insensitive and whitespace-normalized (trimmed, collapsed spaces)\n- Opportunity matching is case-insensitive and whitespace-normalized\n- The import is all-or-nothing: if any row fails validation, no records are created or updated\n- The updated_at timestamp is refreshed on upserted records\n\n**Dependencies:** E2E-001\n\n## NEGATIVE Scenarios\n\n### NEG-001: Upload non-CSV files and verify rejection with specific error codes for invalid type, oversized file, and empty CSV\n\n**Scenario:** Upload non-CSV file and verify rejection with proper error\n**Acceptance:** Non-CSV file returns {error: 'invalid_file_type', message: 'Only .csv files are accepted'}. File >10MB returns {error: 'file_too_large'}. Empty CSV returns {error: 'empty_file'}\n**Critical:** Yes\n\n**Setup:**\n- Prepare test files: (a) a .txt file, (b) a .xlsx file, (c) a .csv file larger than 10MB, (d) an empty .csv file (0 bytes)\n- Navigate to the import page\n\n**Assertions:**\n- Uploading the .txt file returns {error: 'invalid_file_type', message: 'Only .csv files are accepted'}\n- Uploading the .xlsx file returns {error: 'invalid_file_type', message: 'Only .csv files are accepted'}\n- Uploading the >10MB .csv file returns {error: 'file_too_large'} with HTTP 413\n- Uploading the empty .csv file returns {error: 'empty_file', message: 'The uploaded file contains no data'}\n- No records are created in the database for any rejected upload\n- File type validation checks the .csv extension (case-insensitive), not MIME type\n\n### NEG-002: Upload a non-UTF-8 encoded file with .csv extension and verify encoding error response, and verify BOM stripping for valid UTF-8 with BOM\n\n**Scenario:** Upload non-UTF-8 encoded file and verify encoding error\n**Acceptance:** Non-UTF-8 file returns {error: 'unsupported_encoding', message: 'File must be UTF-8 encoded. Please re-export your CSV as UTF-8.'}. BOM marker stripped if present\n**Critical:** Yes\n\n**Setup:**\n- Prepare a .csv file encoded as UTF-16 or Latin-1 with characters that are invalid UTF-8 byte sequences\n- Prepare a valid UTF-8 CSV file with a BOM marker (0xEF 0xBB 0xBF) at the start\n- Upload each file via POST /api/import/preview\n\n**Assertions:**\n- The non-UTF-8 file returns HTTP 400 with {error: 'unsupported_encoding', message: 'File must be UTF-8 encoded. Please re-export your CSV as UTF-8.'}\n- No records are created or staged for the non-UTF-8 file\n- The UTF-8 file with BOM is accepted and parsed successfully\n- The BOM marker is stripped and does not appear as part of the first column header or data\n\n### NEG-003: Upload a CSV where no row contains ≥3 known column keywords and verify the no_header_found error\n\n**Scenario:** Upload CSV with no recognizable header row\n**Acceptance:** Returns {error: 'no_header_found', message: 'Could not detect a header row in the CSV'}\n**Critical:** Yes\n\n**Setup:**\n- Prepare a CSV file with rows containing only unrecognized column headers (e.g., 'Foo, Bar, Baz, Qux') and some data rows\n- Upload the file via POST /api/import/preview\n\n**Assertions:**\n- The response returns HTTP 400 with {error: 'no_header_found', message: 'Could not detect a header row in the CSV'}\n- No records are created or staged in the database\n- The parser scanned all rows and found none matching the ≥3 known keywords threshold\n\n### NEG-004: Upload a valid CSV that is missing the Opportunity Owner column entirely and verify the missing_owner_column error during preview\n\n**Scenario:** Upload CSV missing the Opportunity Owner column\n**Acceptance:** Returns {error: 'missing_owner_column', message: 'CSV must contain an Opportunity Owner column. Re-export from Salesforce with this field included.'}\n**Critical:** Yes\n\n**Setup:**\n- Prepare a CSV file with valid headers (Account Name, Opportunity Name, Amount, Stage) but without an 'Opportunity Owner' column\n- Upload the file via POST /api/import/preview\n\n**Assertions:**\n- The response returns HTTP 400 with {error: 'missing_owner_column', message: \"CSV must contain an 'Opportunity Owner' column. Re-export from Salesforce with this field included.\"}\n- The error is returned during the preview step, not during confirm\n- No data is staged in the import_staging table\n\n### NEG-005: Attempt to create tasks with invalid titles: empty string, whitespace-only, and title exceeding 500 characters\n\n**Scenario:** Attempt to create a task with empty or whitespace-only title\n**Acceptance:** Empty title shows inline validation error. Whitespace-only title rejected. Title >500 chars rejected with 'Title must be 500 characters or fewer'\n**Critical:** Yes\n\n**Setup:**\n- Import a valid CSV and navigate to an opportunity detail page\n- Locate the task creation form\n\n**Assertions:**\n- Submitting a task with an empty title shows an inline validation error on the title field\n- The form does not submit and no network request is made for an empty title\n- Submitting a task with title '   ' (whitespace only) is rejected with a validation error\n- Submitting a task with a title of 501+ characters returns validation error 'Title must be 500 characters or fewer'\n- Submitting a task with exactly 500 characters succeeds\n- No task records are created in the database for any of the invalid submissions\n\n**Dependencies:** E2E-001\n\n### NEG-006: Attempt to confirm an import with expired, invalid, or already-used tokens and verify proper error handling\n\n**Scenario:** Attempt to confirm import with expired, invalid, or already-used token\n**Acceptance:** Returns HTTP 400 with {error: 'invalid_token', message: 'Import session expired or already confirmed. Please re-upload the CSV.'}\n**Critical:** Yes\n\n**Setup:**\n- Upload a valid CSV via POST /api/import/preview to obtain an import_token\n- Confirm the import using the token via POST /api/import/confirm (consuming the token)\n- Wait for or simulate token expiry (>10 minutes) for a second token\n\n**Assertions:**\n- POST /api/import/confirm with the already-used token returns HTTP 400 with {error: 'invalid_token', message: 'Import session expired or already confirmed. Please re-upload the CSV.'}\n- POST /api/import/confirm with a random UUID returns HTTP 400 with the same invalid_token error\n- POST /api/import/confirm with an expired token (>10 minutes old) returns HTTP 400 with the same invalid_token error\n- No data is committed to permanent tables for any of these invalid confirm attempts\n- Concurrent confirm requests for the same valid token: exactly one succeeds, the other returns the invalid_token error\n\n**Dependencies:** E2E-001\n\n### NEG-007: Navigate to an opportunity detail page using a nonexistent opportunity ID and verify 404 page is shown\n\n**Scenario:** Navigate to opportunity detail page with invalid ID\n**Acceptance:** Shows 404 page for nonexistent opportunity ID\n**Critical:** Yes\n\n**Setup:**\n- Import a valid CSV to populate the database\n- Navigate to /opportunity/<nonexistent-uuid> where the UUID does not exist in the opportunities table\n\n**Assertions:**\n- The page displays a 404 error page (not a blank page or crash)\n- The 404 page does not expose any database internals or stack traces\n- The nav-bar with seller dropdown remains visible on the 404 page\n\n### NEG-008: Attempt CSV export with a nonexistent or invalid seller ID and verify 404 error response\n\n**Scenario:** Attempt CSV export with invalid seller ID\n**Acceptance:** Returns HTTP 404 with {error: 'seller_not_found', message: 'Seller not found'} for both tasks and opportunities export endpoints\n**Critical:** Yes\n\n**Setup:**\n- Import a valid CSV to populate the database\n- Note a valid seller ID and a nonexistent UUID\n\n**Assertions:**\n- GET /api/export/tasks?seller_id=<nonexistent-uuid> returns HTTP 404 with {error: 'seller_not_found', message: 'Seller not found'}\n- GET /api/export/opportunities?seller_id=<nonexistent-uuid> returns HTTP 404 with {error: 'seller_not_found', message: 'Seller not found'}\n- The response Content-Type is application/json (not text/csv) for error responses\n- No file download is triggered for invalid seller IDs\n\n## INTEGRATION Scenarios\n\n### INT-001: Verify the two-step import flow with staging table, token lifecycle, and TTL expiry behavior\n\n**Scenario:** Preview/confirm two-step import flow with staging table and token expiry\n**Acceptance:** Preview returns summary + import_token with staging data. Confirm moves staged data to permanent tables. Cancel/TTL expiry discards staging data. Expiry indicator visible in UI\n\n**Setup:**\n- Start with an empty database\n- Upload a valid CSV via POST /api/import/preview\n\n**Assertions:**\n- Preview response includes a summary object with seller count, account count, opportunity count, and total_pipeline_value\n- Preview response includes an import_token (UUID format)\n- Parsed data is stored in the import_staging table keyed by import_token with a created_at timestamp\n- No records exist in the permanent sellers, accounts, or opportunities tables after preview only\n- POST /api/import/confirm with the valid token moves staged data to permanent tables\n- After successful confirm, the import_staging rows for that token are deleted\n- The token cannot be reused after successful confirm\n- If the user does not confirm within 10 minutes, the staging data is eligible for cleanup\n- A startup cleanup job deletes all staging rows older than 10 minutes\n- The UI shows a visible expiry indicator (countdown or 'expires in ~N minutes')\n\n### INT-002: Verify page views are logged server-side on every page render without blocking the page response\n\n**Scenario:** Page views logged server-side without blocking page render\n**Acceptance:** Every page render logs to page_views table (id, seller_id, page, viewed_at). Insert failures do not block page response. Null seller_id when no seller selected\n\n**Setup:**\n- Import a valid CSV and select a seller\n- Clear or note the current state of the page_views table\n- Navigate to multiple pages: Today dashboard, opportunity list, an opportunity detail page\n\n**Assertions:**\n- Each page navigation inserts a row into the page_views table\n- Each page_view row contains: id (text), seller_id (text, matching selected seller), page (text, matching the page path), viewed_at (ISO 8601 timestamp)\n- Page renders are not delayed or blocked by page_view insert operations\n- If the page_views insert fails (simulate by corrupting table), the page still renders normally\n- Navigating to the landing page with no seller selected logs a page_view with seller_id = null\n- The page_views table correctly tracks the chronological order of page visits\n\n**Dependencies:** E2E-001\n\n### INT-003: Verify the health check endpoint responds correctly, quickly, and without database dependency\n\n**Scenario:** Health check endpoint responds correctly without database query\n**Acceptance:** GET /api/health returns {status: 'ok', timestamp: ISO8601} with HTTP 200. Responds within 100ms. No database query\n\n**Setup:**\n- Start the application (database state is irrelevant)\n\n**Assertions:**\n- GET /api/health returns HTTP 200\n- Response body is {status: 'ok', timestamp: '<ISO 8601 string>'}\n- The timestamp is a valid ISO 8601 datetime string\n- Response time is under 100ms\n- Content-Type is application/json\n- The endpoint does not execute any database queries (verify by monitoring SQLite or mocking the DB layer to throw — health should still return 200)\n\n### INT-004: Verify all API error responses use the canonical JSON shape with correct HTTP status codes and no stack traces\n\n**Scenario:** All API errors return canonical JSON error shape\n**Acceptance:** API routes return {error: '<snake_case>', message: '<description>'} with correct HTTP status codes (400/404/413/500). Server actions return {success: false, error, message}. No stack traces in production\n\n**Setup:**\n- Prepare requests that trigger various error conditions across different API routes\n- Set NODE_ENV to production to verify no stack traces leak\n\n**Assertions:**\n- POST /api/import/preview with invalid file returns {error: '<snake_case>', message: '<description>'} with HTTP 400\n- GET /api/export/tasks?seller_id=invalid returns {error: 'seller_not_found', message: 'Seller not found'} with HTTP 404\n- POST /api/import/preview with >10MB file returns error with HTTP 413\n- Server action failures return {success: false, error: '<code>', message: '<description>'}\n- No error response in production contains stack traces or internal implementation details\n- All error responses have Content-Type: application/json\n- Error codes use snake_case format consistently across all endpoints\n\n## BOUNDARY Scenarios\n\n### BND-001: Verify correct parsing of currency, percentage, date, and boolean values from CSV including edge cases and format variations\n\n**Scenario:** Parse currency, percentage, date, and boolean values from CSV with various formats\n**Acceptance:** Currency: strip symbols/commas, parse as float. Percentage: strip %, divide by 100. Dates: parse M/D/YYYY, YYYY-MM-DD, MM/DD/YYYY, D-Mon-YY with two-digit year pivot (00-49→2000s, 50-99→1900s). Boolean: Yes/True/1→true, else false. Unparseable values stored as null\n\n**Setup:**\n- Prepare a CSV with rows containing: (a) currency values: '$1,234,567.00', 'USD 500', '£1000', '0', empty, 'abc', (b) percentage values: '75%', '0%', '100%', empty, (c) date values: '3/25/2026', '2026-03-25', '03/25/2026', '25-Mar-26', '15-Jan-99', '1-Feb-05', empty, 'not-a-date', (d) boolean values: 'Yes', 'True', '1', 'No', 'False', '0', '', 'maybe'\n- Upload the CSV via POST /api/import/preview\n\n**Assertions:**\n- Currency '$1,234,567.00' parses to float 1234567.00\n- Currency 'USD 500' parses to float 500.00\n- Currency '£1000' parses to float 1000.00\n- Currency 'abc' (non-numeric after stripping) stores as null\n- Empty currency field stores as null\n- Percentage '75%' stores as 0.75\n- Percentage '100%' stores as 1.0\n- Percentage '0%' stores as 0.0\n- Date '3/25/2026' (M/D/YYYY) parses to '2026-03-25'\n- Date '2026-03-25' (YYYY-MM-DD) parses to '2026-03-25'\n- Date '03/25/2026' (MM/DD/YYYY) parses to '2026-03-25'\n- Date '25-Mar-26' (D-Mon-YY) parses to '2026-03-25' (26→2026 per pivot rule 00-49→2000s)\n- Date '15-Jan-99' parses to '1999-01-15' (99→1999 per pivot rule 50-99→1900s)\n- Date '1-Feb-05' parses to '2005-02-01' (05→2005 per pivot rule)\n- Date 'not-a-date' stores as null\n- Boolean 'Yes' stores as true; 'True' stores as true; '1' stores as true\n- Boolean 'No' stores as false; 'False' stores as false; '0' stores as false; '' stores as false; 'maybe' stores as false\n\n### BND-002: Handle invalid seller ID in URL, missing localStorage, and no-sellers-in-DB edge cases for seller navigation\n\n**Scenario:** Handle invalid seller ID in URL and missing localStorage gracefully\n**Acceptance:** Invalid seller_id in URL redirects to localStorage default, then first alphabetically. No sellers in DB redirects to import empty state. localStorage unavailable falls back to first alphabetically\n\n**Setup:**\n- Import a valid CSV to populate sellers\n- Note a valid seller ID and the first seller alphabetically\n\n**Assertions:**\n- Navigating with ?seller=<invalid-uuid> redirects to the seller stored in localStorage\n- If localStorage has a valid seller ID, that seller's dashboard loads\n- If localStorage is empty or has an invalid ID, redirects to the first seller alphabetically\n- With no sellers in the database (empty DB), navigating to any page redirects to the import empty state page\n- The empty state page shows an 'Add data' CTA with plus icon and file picker, not an empty dropdown\n- In private browsing mode (localStorage unavailable), the app falls back to first seller alphabetically without throwing an error\n\n**Dependencies:** E2E-001\n\n### BND-003: Verify CSV export prevents formula injection by prefixing dangerous characters and handles RFC 4180 quoting correctly\n\n**Scenario:** CSV export prevents formula injection in cell values\n**Acceptance:** Values starting with =, +, -, @, tab, or carriage return are prefixed with single quote in exported CSV. Null fields exported as empty string. Deal size as raw number. Commas in titles properly quoted per RFC 4180\n\n**Setup:**\n- Import a valid CSV and create tasks with titles containing potentially dangerous values: '=SUM(A1:A10)', '+cmd|open', '-system()', '@import', a title starting with tab character, a title starting with carriage return\n- Create a task with a comma in the title: 'Follow up, send email'\n- Create a task with a null due_date\n- Export tasks CSV for the seller\n\n**Assertions:**\n- Task title '=SUM(A1:A10)' is exported as \"'=SUM(A1:A10)\" (prefixed with single quote)\n- Task title '+cmd|open' is exported with a leading single quote prefix\n- Task title '-system()' is exported with a leading single quote prefix\n- Task title '@import' is exported with a leading single quote prefix\n- Task title starting with tab is exported with a leading single quote prefix\n- Task title starting with carriage return is exported with a leading single quote prefix\n- Task title 'Follow up, send email' is properly quoted per RFC 4180 (enclosed in double quotes)\n- Null fields are exported as empty strings (no 'null' literal)\n- Deal size is exported as a raw number without currency formatting\n\n**Dependencies:** E2E-009\n\n### BND-004: Verify rapid toggle clicks are debounced at ≥300ms and the toggle is disabled while the server action is in-flight\n\n**Scenario:** Rapid toggle clicks are debounced to prevent double-toggle\n**Acceptance:** Toggle debounced at ≥300ms. Toggle disabled while server action in-flight. Task in 'in_progress' goes directly to 'completed' on toggle\n\n**Setup:**\n- Import a valid CSV and create a task with status 'open'\n- Navigate to the opportunity detail page containing the task\n\n**Assertions:**\n- Clicking the toggle rapidly twice within 300ms results in only one status change (not a double-toggle back to original)\n- The toggle control is visually disabled (unclickable) while the server action is in-flight\n- After the server action completes, the toggle becomes clickable again\n- A task with status 'in_progress' goes directly to 'completed' on toggle (does not pass through 'open')\n- The debounce interval is at least 300ms between accepted toggle actions\n- The final database state after rapid clicking is consistent with exactly one toggle operation\n\n**Dependencies:** E2E-004\n\n### BND-005: Verify seller matching normalizes whitespace, is case-insensitive, handles empty owner fields, and auto-creates new sellers\n\n**Scenario:** Seller matching normalizes whitespace and is case-insensitive\n**Acceptance:** Extra whitespace collapsed to single spaces. Matching is case-insensitive and trimmed. Empty owner field creates 'Unassigned' seller. New unrecognized names auto-create seller records\n\n**Setup:**\n- Prepare a CSV with Opportunity Owner values: 'Arnold Britto', 'arnold britto', 'Arnold  Britto' (double space), '  Arnold Britto  ' (leading/trailing spaces), '' (empty), 'New Seller Name'\n- Upload via POST /api/import/preview\n\n**Assertions:**\n- 'Arnold Britto', 'arnold britto', 'Arnold  Britto', and '  Arnold Britto  ' all match to the same single seller record\n- Extra whitespace is collapsed to single spaces before matching\n- Matching is case-insensitive and trimmed\n- The empty owner field row is associated with a seller named 'Unassigned'\n- 'New Seller Name' (unrecognized) auto-creates a new seller record with that name and no email\n- After import, the sellers table contains exactly: Arnold Britto, Unassigned, and New Seller Name (deduplicated)\n\n### BND-006: Verify dashboard empty states for sellers with no tasks, no opportunities, and fewer than 5 opportunities\n\n**Scenario:** Dashboard empty states for sellers with no tasks or no opportunities\n**Acceptance:** No tasks: shows 'No tasks yet — import a CSV and create tasks to see your daily priorities'. No opportunities: shows 'No opportunities found — import a CSV to get started'. 1-4 opportunities: Top deals shows all (fewer than 5 is valid)\n\n**Setup:**\n- Import a CSV that creates multiple sellers\n- Ensure one seller has opportunities but no tasks\n- Ensure one seller has no opportunities at all (create a seller with no CSV rows — e.g., via a row with empty opportunity data or manually)\n- Ensure one seller has exactly 3 opportunities with tasks\n- Navigate to each seller's Today dashboard\n\n**Assertions:**\n- Seller with no tasks shows the message: 'No tasks yet — import a CSV and create tasks to see your daily priorities'\n- Seller with no opportunities shows the message: 'No opportunities found — import a CSV to get started'\n- Seller with 3 opportunities shows all 3 in the Top Deals section (fewer than 5 is valid, no error)\n- The Top Deals section does not show placeholder rows or 'no data' for the missing 2 slots\n- The task sections (overdue, this week, unscheduled) show appropriate empty states when no tasks match their criteria\n\n**Dependencies:** E2E-001\n"
+    },
+    "generateResult": {
+      "testDir": "/Users/tanmayambegaokar/Documents/GitHub/claude-flow-teams/specs/sales-task-mgr/acceptance-gate-output/acceptance-tests",
+      "testFiles": [
+        "e2e-001.test.ts",
+        "e2e-002.test.ts",
+        "e2e-003.test.ts",
+        "e2e-004.test.ts",
+        "e2e-005.test.ts",
+        "e2e-006.test.ts",
+        "e2e-007.test.ts",
+        "e2e-008.test.ts",
+        "e2e-009.test.ts",
+        "e2e-010.test.ts",
+        "e2e-011.test.ts",
+        "e2e-012.test.ts",
+        "e2e-013.test.ts",
+        "neg-001-csv-upload-rejection.test.ts",
+        "neg-002-encoding-error.test.ts",
+        "neg-003-no-header-csv.test.ts",
+        "neg-004-missing-owner-column.test.ts",
+        "neg-005-empty-whitespace-title.test.ts",
+        "neg-006-expired-invalid-reused-token.test.ts",
+        "neg-007-invalid-opportunity-id-404.test.ts",
+        "neg-008-csv-export-invalid-seller.test.ts",
+        "int-001-import-staging-token-expiry.test.ts",
+        "int-002-page-view-tracking.test.ts",
+        "int-003-health-check.test.ts",
+        "int-004-canonical-error-shape.test.ts",
+        "bnd-001.test.ts",
+        "bnd-002.test.ts",
+        "bnd-003-csv-formula-injection.test.ts",
+        "bnd-004.test.ts",
+        "bnd-005.test.ts",
+        "bnd-006.test.ts"
+      ],
+      "metadata": {
+        "framework": "vitest",
+        "runCommand": "npx vitest run /Users/tanmayambegaokar/Documents/GitHub/claude-flow-teams/specs/sales-task-mgr/acceptance-gate-output/acceptance-tests",
+        "testFiles": [
+          "e2e-001.test.ts",
+          "e2e-002.test.ts",
+          "e2e-003.test.ts",
+          "e2e-004.test.ts",
+          "e2e-005.test.ts",
+          "e2e-006.test.ts",
+          "e2e-007.test.ts",
+          "e2e-008.test.ts",
+          "e2e-009.test.ts",
+          "e2e-010.test.ts",
+          "e2e-011.test.ts",
+          "e2e-012.test.ts",
+          "e2e-013.test.ts",
+          "neg-001-csv-upload-rejection.test.ts",
+          "neg-002-encoding-error.test.ts",
+          "neg-003-no-header-csv.test.ts",
+          "neg-004-missing-owner-column.test.ts",
+          "neg-005-empty-whitespace-title.test.ts",
+          "neg-006-expired-invalid-reused-token.test.ts",
+          "neg-007-invalid-opportunity-id-404.test.ts",
+          "neg-008-csv-export-invalid-seller.test.ts",
+          "int-001-import-staging-token-expiry.test.ts",
+          "int-002-page-view-tracking.test.ts",
+          "int-003-health-check.test.ts",
+          "int-004-canonical-error-shape.test.ts",
+          "bnd-001.test.ts",
+          "bnd-002.test.ts",
+          "bnd-003-csv-formula-injection.test.ts",
+          "bnd-004.test.ts",
+          "bnd-005.test.ts",
+          "bnd-006.test.ts"
+        ],
+        "generatedAt": "2026-03-26T18:17:33.586Z",
+        "hashes": {
+          "e2e-001.test.ts": "7bcb6fbac88b02cbeebbba790859f928135313ebc795a73cf23c5906053d6364",
+          "e2e-002.test.ts": "b050ffe889713477ac7aa25f82701bbcd21b1c716c49a96f5f87838aded2cd76",
+          "e2e-003.test.ts": "2ded231dca1be19cb740e69147778ad60eba12bc7e477e47742bcb2a6d7ce4a0",
+          "e2e-004.test.ts": "63f2fa94d0f8dd5b0c47e295d69f49077eb6e01a494ea7ac65343270038d2568",
+          "e2e-005.test.ts": "f1c648abc2cf84a131277854a5e5fcdc138f00076c5808ee403901f4a0f4f6a8",
+          "e2e-006.test.ts": "62525ade38534f11921723cc2402c9601d97375366d49a8aa60ea6a1cdb92d88",
+          "e2e-007.test.ts": "47170bdaf07b4f2558202468e896e9009a77bc8e18c45cc236e4fa371769b408",
+          "e2e-008.test.ts": "72135b83140f7176eef22ba13aeec5f36b1da8a2ca2b965424ed64af455a0465",
+          "e2e-009.test.ts": "bfcff733287176f38aac0cbd150783ba9b4edab4281bb36ccc2dec7ecf2a0c5a",
+          "e2e-010.test.ts": "bcba12258f228f1d59c94d0305c3a0387a36a623f7491150e9a461a8bb76be0f",
+          "e2e-011.test.ts": "02c0a8d7d26b8ef920e223ef743919677be8e419a5a77415bde6f7df7218e0c1",
+          "e2e-012.test.ts": "892c7edf7fda64fb696b9fe815ba1410794d3695a10389ffc20fa0623a534c1c",
+          "e2e-013.test.ts": "d9306c4ad2a7f9580d1e3924a511a9d3bc9bbf8fe6396d4f21119ed99766aab0",
+          "neg-001-csv-upload-rejection.test.ts": "a69bc93a2254962d9548da34a77a318e9badf60ebe7615cfffb40c27a3c47c37",
+          "neg-002-encoding-error.test.ts": "f9c5e0c887f233be5ceeb93342722092b2ba70d3d1afb12ce555d1d6e6e219dd",
+          "neg-003-no-header-csv.test.ts": "9d2b76c99b0685a773967624b38ddfcf120380e0866090171bbe90050f67e8e3",
+          "neg-004-missing-owner-column.test.ts": "526db31ffa53ffdb90e134826190147388356488dd48689bb674294b5eefe810",
+          "neg-005-empty-whitespace-title.test.ts": "9e4ff8ec3bb1c7354721acffbd8c6b627e49633c396b28d310bc724fd5fd9638",
+          "neg-006-expired-invalid-reused-token.test.ts": "22e586ffa4b9b8b96e4b87da9901fcb4bd22db158d34389f4e7a92755aa54d5e",
+          "neg-007-invalid-opportunity-id-404.test.ts": "1bd5423948349a19103ee141af0b2b27bf3653e9258a0fdf993582ce5d8cbbd0",
+          "neg-008-csv-export-invalid-seller.test.ts": "60071472c3a93ccfd8ffcc18f1a8041437dfb6a8c6af5ae89b9042955e5015ce",
+          "int-001-import-staging-token-expiry.test.ts": "dd12211db3a461523b817ed068774842717cb75bfb49bd3c768dd3c809dbba7d",
+          "int-002-page-view-tracking.test.ts": "59c9930345f9ca5b0bd45639f37e4c675bad6cf408869055a8ab3963c4f3aaac",
+          "int-003-health-check.test.ts": "e9e6cbf36b80d76a4033ecb9b72ca55ed9e56f2c019ae81369ac4d5de12afaf3",
+          "int-004-canonical-error-shape.test.ts": "50dc304d8516f1839b82d19c51eb620d05ada44a50509f100ec7939fb014226e",
+          "bnd-001.test.ts": "1989584a039d93eb234c1daf5cf086fe57155a554887ad85907e54d82a1e3e7b",
+          "bnd-002.test.ts": "45bff537fabee68c3e9eb34d74d7722e0a19e574a5c16a253c74a6377c20bdc3",
+          "bnd-003-csv-formula-injection.test.ts": "029916d101ae7766d3e70254e169fa9ee32ddd107cd47229aecdb4069ad88476",
+          "bnd-004.test.ts": "217839ea9f7a01aaeee5665c955a1afec866da6329a43ab73bd0b9c92c4d1038",
+          "bnd-005.test.ts": "4ec17e8da3d83ac7fedb896f548018b4dd86edec3066a9861800c05abfa3ed94",
+          "bnd-006.test.ts": "caffd40011f27571a58d711c7e91485f7ead8d19886d28bcf7960bec41d8f441"
+        }
+      }
+    },
+    "verdict": {
+      "outcome": "REJECTED",
+      "totalScenarios": 31,
+      "passed": 0,
+      "failed": 31,
+      "skipped": 0,
+      "criticalsFailed": 21,
+      "results": [
+        {
+          "scenarioId": "E2E-001",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "E2E-002",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "E2E-003",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "E2E-004",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "E2E-005",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "E2E-006",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "E2E-007",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "E2E-008",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "E2E-009",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "E2E-010",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "E2E-011",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "E2E-012",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "E2E-013",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "NEG-001",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "NEG-002",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "NEG-003",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "NEG-004",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "NEG-005",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "NEG-006",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "NEG-007",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "NEG-008",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "INT-001",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "INT-002",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "INT-003",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "INT-004",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "BND-001",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "BND-002",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "BND-003",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "BND-004",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "BND-005",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        },
+        {
+          "scenarioId": "BND-006",
+          "passed": false,
+          "skipped": false,
+          "failureCategory": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Startup Error \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯⎯\u001b[39m\nError: Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.\n    at file:///Users/tanmayambegaokar/.npm/_npx/69c381f8ad94b576/node_modules/rolldown/dist/shared/binding-CkWPGrSM.mjs:507:36\n    at ",
+          "durationMs": 9414
+        }
+      ],
+      "escalations": [
+        {
+          "scenarioId": "E2E-001",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "E2E-002",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "E2E-003",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "E2E-004",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "E2E-005",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "E2E-006",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "E2E-007",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "E2E-008",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "E2E-009",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "E2E-010",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "E2E-011",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "E2E-012",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "E2E-013",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "NEG-001",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "NEG-002",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "NEG-003",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "NEG-004",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "NEG-005",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "NEG-006",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "NEG-007",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "NEG-008",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "INT-001",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "INT-002",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "INT-003",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "INT-004",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "BND-001",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "BND-002",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "BND-003",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "BND-004",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "BND-005",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        },
+        {
+          "scenarioId": "BND-006",
+          "reason": "env_defect: not retryable",
+          "category": "env_defect",
+          "output": "npm WARN exec The following package was not found and will be installed: vitest@4.1.2\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'vite@8.0.3',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN EBADENGINE   current: { node: 'v20.12.2', npm: '10.5.0' }\nnpm WARN EBADENGINE }\nnpm WARN EBADENGINE Unsupported engine {\nnpm WARN EBADENGINE   package: 'rolldown@1.0.0-rc.12',\nnpm WARN EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },\nnpm WARN "
+        }
+      ],
+      "tamperedFiles": [],
+      "reportPath": "/Users/tanmayambegaokar/Documents/GitHub/claude-flow-teams/specs/sales-task-mgr/acceptance-gate-output/acceptance-report.md"
+    }
+  }
+}
